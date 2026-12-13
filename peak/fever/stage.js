@@ -90,13 +90,14 @@ export async function setup(manual) {
   frame();
   addEventListener('resize',frame);
   function dance(b,show) {
-    performer.dance(b,show);
+    const name = performer.dance(b,show);
     const pulse = (.5+.5*Math.cos(tau*b))**3;
     bars.forEach((bar,i)=>{
       bar.scale.y = .14+(.3+pulse*.26)*(.5+.5*Math.sin(i*1.53+b*3))+.16*Math.cos(i*.28);
       bar.position.y = bar.scale.y*.5-.05;
     });
     rings[0].scale.setScalar(1+.06*pulse);
+    return name;
   }
   return { ...stage, ...performer, dance };
 }

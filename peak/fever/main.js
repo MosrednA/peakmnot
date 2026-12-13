@@ -10,7 +10,7 @@ const menu = document.querySelector('section'), button = document.querySelector(
 const title = document.querySelector('h1'), message = document.querySelector('p'), hint = document.querySelector('small');
 const colors = ['#52ebff','#ff587e','#ffe966'];
 let game = round(), mode = 'title', b = 0, ctx, music, flash, last = [-10,-10];
-let w,h,u;
+let w,h,u,specialName;
 function resize() {
   w=innerWidth; h=innerHeight; u=Math.min(w/12,h/10);
   const ratio = Math.min(2,devicePixelRatio);
@@ -81,11 +81,14 @@ function hud() {
       text(k,x+(j-1.5)*u*.6,h*.825,u*(i?.33:.25));
     });
   }
-  if(!playing) return;
+  if(!playing) {
+    if(mode==='title') message.textContent=specialName || 'One can. Zero shame.';
+    return;
+  }
   box(w/2,h*.046,w*.84,.065*u,.05*u,'#ffffff44');
   const progress = Math.max(0,b/length)*w*.84;
   box(w*.08+progress/2,h*.046,progress,.065*u,.05*u,'#ffe86c');
-  text(sections[Math.max(0,Math.floor(b/16))].toUpperCase(),w/2,h*.107,.33*u);
+  text((specialName || sections[Math.max(0,Math.floor(b/16))]).toUpperCase(),w/2,h*.107,.33*u);
   text(String(s.score).padStart(6,'0'),w/2,h*.17,.46*u,'#ffe86c');
   g.shadowColor='#210931'; g.shadowBlur=.12*u;
   if (b<0) text(String(Math.min(4,Math.ceil(-b))),w/2,h*.26,.69*u);
@@ -140,6 +143,10 @@ function judge(msg,at) {
 }
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey) return;
+  if(/^Digit[123]$/.test(e.code) && (mode==='title'||mode==='play')) {
+    if(!e.repeat) stage.special(Number(e.code.at(-1))-1,b);
+    return;
+  }
   const key=keys.indexOf(e.code);
   if(key===-1 && !['Enter','Escape','KeyR'].includes(e.code)) return;
   e.preventDefault();
@@ -175,7 +182,7 @@ function step(dt) {
     if(game.advance(b)) judge('Miss',b);
     if(b>=length) finish();
   } else b+=dt/beat;
-  stage.dance(b,mode!=='play');
+  specialName=stage.dance(b,mode!=='play');
 }
 function render() { stage.render(); hud(); }
 if(manual) {

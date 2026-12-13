@@ -35,12 +35,16 @@ test('freestyle pays once per beat with a bonus for changing moves',()=>{
   assert.equal(g.stats.score,350);
 });
 
-test('the supporting shoe stays planted through four step patterns and a spin lands flat',async()=>{
+async function loadDancer() {
   const file = await readFile(new URL('../models/mnot.glb',import.meta.url));
   const {scene:model} = await new GLTFLoader().parseAsync(new Uint8Array(file).buffer,'');
   const root = new Group();
   root.add(model);
-  const player = dancer({model,root});
+  return dancer({model,root});
+}
+
+test('the supporting shoe stays planted through four step patterns and a spin lands flat',async()=>{
+  const player = await loadDancer();
   player.dance(0,false);
   const stance = player.feet();
   function planted(foot,i) {
@@ -63,4 +67,47 @@ test('the supporting shoe stays planted through four step patterns and a spin la
   assert.ok(player.feet().every(f=>f.position[1]>.55));
   player.dance(18,false);
   player.feet().forEach(planted);
+});
+
+test('moonwalk alternates fixed toes and sliding soles across six steps',async()=>{
+  const player = await loadDancer();
+  player.dance(0,true);
+  const flat = player.feet().map(({rotation},i)=>new Quaternion()
+    .setFromAxisAngle(new Vector3(0,1,0),i===0?-.14:.14)
+    .multiply(new Quaternion().fromArray(rotation)).invert());
+  player.special(0,0);
+  for(let step=0;step<6;step++) {
+    const i = step%2 ? 0 : 1;
+    let pivot, start;
+    for(let frame=0;frame<=32;frame++) {
+      assert.equal(player.dance(1+step+frame/32,true),'Moonwalk');
+      const feet = player.feet();
+      const toe = new Vector3(0,-.08,.16).applyQuaternion(flat[i])
+        .applyQuaternion(new Quaternion().fromArray(feet[i].rotation))
+        .add(new Vector3().fromArray(feet[i].position));
+      const sliding = new Vector3().fromArray(feet[1-i].position);
+      pivot ??= toe;
+      start ??= sliding;
+      assert.ok(toe.distanceTo(pivot)<.0001);
+      assert.ok(Math.abs(sliding.y-.075)<.0001);
+      if(frame===32) assert.ok(start.distanceTo(sliding)>.4);
+    }
+  }
+});
+
+test('robot locks between strokes, worm kicks up, reset clears overrides',async()=>{
+  const player = await loadDancer();
+  assert.equal(player.dance(9.2,false),'The Robot');
+  const locked = player.feet();
+  player.dance(9.45,false);
+  player.feet().forEach(({position,rotation},i)=>{
+    assert.ok(position.every((n,j)=>Math.abs(n-locked[i].position[j])<1e-6));
+    assert.ok(rotation.every((n,j)=>Math.abs(n-locked[i].rotation[j])<1e-6));
+  });
+  assert.equal(player.dance(82.25,false),'The Worm');
+  assert.ok(player.feet().every(f=>f.position[1]>.7));
+  player.special(1,83);
+  assert.equal(player.dance(84,true),'The Robot');
+  player.reset();
+  assert.equal(player.dance(84,true),undefined);
 });

@@ -1,12 +1,13 @@
 import { Vector3, Quaternion, MathUtils } from 'three';
 import { Pose } from '../mnot/pose.js';
+import { routine } from './specials.js';
 
 const pi = Math.PI, tau = 2*pi;
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), front = new Vector3(0,0,1);
 const dir = (x,y,z) => new Vector3(x,y,z).normalize();
 const smooth = MathUtils.smoothstep;
 
-// Targets live on the deck. Only the airborne spin moves the entire rig.
+// Targets live in the dancer's frame, including when turned sideways.
 function place(frame,bone,point) {
   bone.position.copy(bone.parent.worldToLocal(frame.localToWorld(point.clone())));
 }
@@ -22,7 +23,8 @@ export function dancer(m) {
     if(o.isBone) rest.push({o,p:o.position.clone(),q:o.quaternion.clone()});
   });
   const last = [null,null];
-  let spin = -100;
+  let spin = -100, request = null;
+  function special(index,b) { request={index,start:b}; }
   function move(key,b) {
     if(key===8) {
       if(b-spin>=1.35) spin=b;
@@ -77,18 +79,24 @@ export function dancer(m) {
     const age = show ? 100 : b-spin;
     const turn = MathUtils.clamp((age-.14)/1.07,0,1);
     const jump = 4*turn*(1-turn);
+    const act = routine(b,show,request);
+    const mix = act ? act.weight*(1-smooth(jump,0,.65)) : 0;
+    const blend = (from,to)=>mix ? MathUtils.lerp(from,to,mix) : from;
     const load = Math.sin(pi*smooth(age,0,.24)) + Math.sin(pi*smooth(age,1.16,1.55));
-    m.root.position.y = .58*jump;
-    m.root.rotation.y = tau*smooth(turn,0,1);
+    m.root.rotation.y = tau*smooth(turn,0,1)+blend(0,act?.facing);
+    const hop = act?.facing ? .19*Math.sin(pi*act.weight) : 0;
+    m.root.position.set(0,.58*jump+hop,blend(0,act?.travel)).applyQuaternion(m.root.quaternion);
     const hips = .166*sway+.064*dab+.046*punch;
     const drop = .085*bounce+.145*squat+.09*load+.045*cross-.045*stretch;
-    place(m.root,body,new Vector3(hips,.567-drop,-.04-.105*squat+.044*Math.sin(tau*b)));
+    const center = new Vector3(hips,.567-drop,-.04-.105*squat+.044*Math.sin(tau*b));
+    if(act) center.lerp(act.hips,mix);
+    place(m.root,body,center);
     const roll = .23*sway-.44*dab+.37*disco-.16*punch;
-    pose.turn(body,up,-.38*sway-.4*punch+.52*cross);
-    pose.turn(body,right,.14*bounce+.37*squat+.23*cross-.22*stretch-.12*jump);
-    pose.turn(body,front,roll);
-    pose.turn(glasses,front,-.19*roll+.062*Math.sin(tau*b-.7));
-    glasses.position.y += .024*Math.sin(tau*b-1.1);
+    pose.turn(body,up,blend(-.38*sway-.4*punch+.52*cross,act?.twist));
+    pose.turn(body,right,blend(.14*bounce+.37*squat+.23*cross-.22*stretch-.12*jump,act?.pitch));
+    pose.turn(body,front,blend(roll,act?.roll));
+    pose.turn(glasses,front,(1-mix)*(-.19*roll+.062*Math.sin(tau*b-.7)));
+    glasses.position.y += (1-mix)*.024*Math.sin(tau*b-1.1);
 
     for(const leg of legs) {
       const s = leg.side, lift = s===support ? 0 : swing*(1-squat);
@@ -98,7 +106,9 @@ export function dancer(m) {
         [ .26,.18,.10,-.31], [-.19,.15,.29,-.23]
       ][style];
       const ankle = new Vector3(s*(.19+out*lift+.23*jump),.075+height*lift+.09*jump,forward*lift);
-      plant(leg,ankle,tip*lift+.42*jump,s*(.14+.27*lift));
+      const target = act?.leg(s);
+      if(target) ankle.lerp(target.ankle,mix);
+      plant(leg,ankle,blend(tip*lift+.42*jump,target?.pitch),blend(s*(.14+.27*lift),target?.yaw));
     }
     for(const arm of arms) {
       const s = arm.side, i = s>0?1:0, k = hits[i]?.key;
@@ -115,17 +125,30 @@ export function dancer(m) {
       }
       upper.lerp(dir(s,.48*s,.1),jump).normalize();
       fore.lerp(dir(s,.88*s,.1),jump).normalize();
+      if(act) {
+        const [a,f] = act.arm(s);
+        upper.lerp(a.normalize(),mix).normalize();
+        // Keep individual key hits visible during the upright routines.
+        const accent = show || act.wrist ? 0 : .46*w;
+        fore.lerp(f.normalize(),mix*(1-accent)).normalize();
+      }
       pose.aim(arm.upper,arm.fore,upper,1);
       pose.aim(arm.fore,arm.hand,fore,1);
       const snap = hits[i] ? Math.sin(pi*smooth(b-hits[i].b,0,.37)) : 0;
-      arm.fore.position.multiplyScalar(1+.22*w+.17*snap);
-      arm.hand.position.multiplyScalar(1+.31*w+.22*snap);
-      pose.turn(arm.hand,front,s*(.46*wave+.55*snap));
+      arm.fore.position.multiplyScalar(1+blend(.22*w+.17*snap,.12));
+      arm.hand.position.multiplyScalar(1+blend(.31*w+.22*snap,.16));
+      if(act?.wrist) {
+        const wrist = pose.local(arm.hand,new Vector3()).lerp(act.wrist(s),mix);
+        pose.aim(arm.fore,arm.hand,wrist.clone().sub(pose.local(arm.fore,new Vector3())).normalize(),1);
+        place(m.root,arm.hand,wrist);
+      }
+      pose.turn(arm.hand,front,s*blend(.46*wave+.55*snap,-.85));
     }
+    return act?.name;
   }
   function feet() {
     return legs.map(({foot})=>({position:foot.getWorldPosition(new Vector3()).toArray(),
       rotation:foot.getWorldQuaternion(new Quaternion()).toArray()}));
   }
-  return { dance, move, feet, reset() { last.fill(null); spin=-100; } };
+  return { dance, move, special, feet, reset() { last.fill(null); spin=-100; request=null; } };
 }

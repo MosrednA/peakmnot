@@ -20,5 +20,10 @@ The beat drives heel flicks, forward kicks, side kicks and cross-steps. The supp
 fixed while the knee bends to meet the hip. Matching sideways inputs trigger a dab, opposite vertical
 inputs a disco lean, both down a squat and both up a stretch. Space adds a wind-up and landing.
 
+Try **1 Moonwalk**, **2 The Robot** or **3 The Worm** on the title screen or during play. Each routine
+lasts eight beats. These keys only change the choreography, so keep hitting the notes. The song also
+cues the routines automatically, including the worm and a moonwalk during freestyle. The moonwalk
+pivots on one toe while the other shoe slides. The worm shifts support to the gloves.
+
 Run `node --test tools/check_fever.mjs`. For deterministic browser checks open `fever.html?manual`
 without music, press Enter and use `fever.step(seconds)`, `fever.state` and `fever.feet()` (world poses).
