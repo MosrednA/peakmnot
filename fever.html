@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mnot Fever · Mnot Games</title>
+<link rel="icon" href="favicon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#190e38;color:white;font:900 2.4vmin 'Trebuchet MS',sans-serif;overflow:hidden;text-align:center}
+canvas{position:absolute;inset:0}
+#hud{z-index:1;pointer-events:none}
+section{position:absolute;inset:0;z-index:2;pointer-events:none}
+h1{font:italic 1000 9vmin/.86 'Arial Black',sans-serif;letter-spacing:-.07em;margin:5vh auto 0;transform:rotate(-5deg);text-shadow:0 .06em #ff407a,0 .12em #350a54,0 0 .4em #ef47fc}
+em{color:#ffeb65}
+p{margin:3.3vh auto;text-shadow:0 2px #351342}
+footer{position:absolute;bottom:4vh;width:100%}
+button{font:inherit;cursor:pointer;border:none;pointer-events:auto;background:#ffe867;color:#27103d;padding:1.6vmin 4vmin;border-radius:4vmin;box-shadow:0 .6vmin #ff8061,0 1vmin #2d103e;text-transform:uppercase}
+button:hover{background:#fff69a}
+small{display:block;margin-top:2.1vmin;letter-spacing:.04em}
+</style>
+<script type="importmap">
+{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="hud"></canvas>
+<section>
+<h1>MNOT <em>FEVER</em></h1>
+<p>One can. Zero shame.</p>
+<footer><button disabled>Loading…</button><small>Hit the notes in the rings · Space to spin</small></footer>
+</section>
+<script type="module" src="peak/fever/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+import { startLoop, expose } from '../kit/loop.js';
+import { setup } from './stage.js';
+import { beat, keys, glyph, labels, sections, length, round } from './chart.js';
+import { track } from './music.js';
+
+const manual = new URLSearchParams(location.search).has('manual');
+const stage = await setup(manual);
+const canvas = document.querySelector('#hud'), g = canvas.getContext('2d');
+const menu = document.querySelector('section'), button = document.querySelector('button');
+const title = document.querySelector('h1'), message = document.querySelector('p'), hint = document.querySelector('small');
+const colors = ['#52ebff','#ff587e','#ffe966'];
+let game = round(), mode = 'title', b = 0, ctx, music, flash, last = [-10,-10];
+let w,h,u;
+function resize() {
+  w=innerWidth; h=innerHeight; u=Math.min(w/12,h/10);
+  const ratio = Math.min(2,devicePixelRatio);
+  canvas.width=w*ratio; canvas.height=h*ratio;
+  canvas.style.width=w+'px'; canvas.style.height=h+'px';
+  g.scale(ratio,ratio);
+}
+resize();
+addEventListener('resize',resize);
+function box(x,y,width,height,r,color,border) {
+  g.beginPath();
+  g.roundRect(x-width/2,y-height/2,width,height,r);
+  g.fillStyle=color; g.fill();
+  if (border) { g.strokeStyle=border; g.lineWidth=.035*u; g.stroke(); }
+}
+function text(str,x,y,size,color='#fff') {
+  g.font='900 '+size+'px "Arial Black", Arial, sans-serif';
+  g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle=color; g.fillText(str,x,y);
+}
+function tile(x,y,key) {
+  const color=colors[key>>2];
+  g.shadowColor=color; g.shadowBlur=u*.23;
+  box(x,y,u*1.14,u*.98,.2*u,color,'#fff');
+  g.shadowBlur=0;
+  if (key===8) text('★',x,y-.085*u,u*.65,'#20123c');
+  else {
+    g.save();
+    g.translate(x,y);
+    g.rotate([Math.PI,-Math.PI/2,Math.PI/2,0][key%4]);
+    g.scale(u,u);
+    g.beginPath();
+    g.moveTo(-.33,0); g.lineTo(.29,0);
+    g.moveTo(.04,-.25); g.lineTo(.29,0); g.lineTo(.04,.25);
+    g.lineWidth=.13; g.lineJoin=g.lineCap='round';
+    g.strokeStyle='#20123c'; g.stroke();
+    g.restore();
+  }
+  if(key<4) text(labels[key],x+.37*u,y+.3*u,u*.21,'#20123c');
+  if(key===8) text('SPACE',x,y+.32*u,.16*u,'#20123c');
+}
+function hud() {
+  g.clearRect(0,0,w,h);
+  const playing = mode==='play';
+  const y=h*.695, gap=Math.min(w*.35,h*.54);
+  const pulse = (.5+.5*Math.cos(b*Math.PI*2))**4;
+  const s = game.stats;
+  for(let i=0;i<2;i++) {
+    const x=w/2+(i?gap:-gap), color=colors[i];
+    box(x,h*.46,1.57*u,h*.61,.8*u,'#140c39a8',color+'88');
+    const active = playing && b-last[i]<.35;
+    box(x,y,u*1.39,u*1.24,.62*u,active?color:'#27164a',color);
+    box(x,y,(1.13+pulse*.11)*u,(.99+pulse*.11)*u,u,'#211243',active?'white':color);
+    text(i?'ARROWS':'WASD',x,h*.12,u*.26,color);
+    if (!playing) tile(x,y,i?5:1);
+    if (playing) {
+      for (const n of game.notes) {
+        const d=n.i-b;
+        if (n.done || d>3.2 || (n.key!==8 && n.key>>2!==i)) continue;
+        g.globalAlpha = Math.min(1,(3.2-d)*3);
+        tile(x,y-d*h*.148,n.key);
+        g.globalAlpha=1;
+      }
+    }
+    const deck = i?glyph:labels.slice(0,4);
+    deck.forEach((k,j)=>{
+      box(x+(j-1.5)*u*.6,h*.825,u*.51,u*.53,u*.1,'#190c38',color);
+      text(k,x+(j-1.5)*u*.6,h*.825,u*(i?.33:.25));
+    });
+  }
+  if(!playing) return;
+  box(w/2,h*.046,w*.84,.065*u,.05*u,'#ffffff44');
+  const progress = Math.max(0,b/length)*w*.84;
+  box(w*.08+progress/2,h*.046,progress,.065*u,.05*u,'#ffe86c');
+  text(sections[Math.max(0,Math.floor(b/16))].toUpperCase(),w/2,h*.107,.33*u);
+  text(String(s.score).padStart(6,'0'),w/2,h*.17,.46*u,'#ffe86c');
+  g.shadowColor='#210931'; g.shadowBlur=.12*u;
+  if (b<0) text(String(Math.min(4,Math.ceil(-b))),w/2,h*.26,.69*u);
+  else if(flash && b-flash.b<.88) {
+    text(flash.msg,w/2,h*.252-(b-flash.b)*u*.22,.43*u,flash.color);
+  }
+  box(w/2,h*.85,3.2*u,.56*u,.3*u,'#1b103ce8');
+  text(s.combo+' COMBO',w/2,h*.85,.35*u);
+  g.shadowBlur=0;
+  text(b>=79.5 && b<95.5?'ANY MOVE ON THE BEAT  •  MIX IT UP':'★  SPACE TO SPIN     /     ESC  PAUSE',w/2,h*.93,.208*u,'#ffecab');
+}
+function clock() { return manual?b:music.now(); }
+function start() {
+  if (!manual) {
+    ctx ??= new AudioContext();
+    void ctx.resume();
+  }
+  if (mode!=='pause') {
+    game=round();
+    stage.reset();
+    flash=null;
+    last=[-10,-10];
+    b=-4;
+    if(!manual) music=track(ctx);
+  }
+  menu.hidden=true;
+  mode='play';
+  button.blur();
+}
+function pause() {
+  if (mode!=='play') return;
+  void ctx?.suspend();
+  mode='pause';
+  menu.hidden=false;
+  title.textContent='PAUSED';
+  message.textContent='Take a breather.';
+  button.textContent='Resume · Enter';
+  hint.textContent='R to restart';
+}
+function finish() {
+  music?.stop();
+  mode='result';
+  menu.hidden=false;
+  const s=game.stats;
+  title.textContent=s.score+' PTS';
+  message.textContent=s.perfect+' perfect  ·  '+s.good+' good  ·  '+s.missed+' missed';
+  button.textContent='Again · Enter';
+  hint.textContent='Best combo '+s.best+'  ·  Freestyle '+s.freestyle+'/16';
+}
+function judge(msg,at) {
+  flash={msg,b:at,color:['Miss','Off beat'].includes(msg)?'#ffa4bc':'#fff893'};
+}
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey) return;
+  const key=keys.indexOf(e.code);
+  if(key===-1 && !['Enter','Escape','KeyR'].includes(e.code)) return;
+  e.preventDefault();
+  if(e.repeat) return;
+  if(mode==='pause' && e.code==='KeyR') {
+    music?.stop(); mode='title'; start(); return;
+  }
+  if(mode!=='play') {
+    if(e.code==='Enter'||e.code==='Space'||(mode==='pause'&&e.code==='Escape')) start();
+    return;
+  }
+  if(e.code==='Escape') return pause();
+  if(key<0) return;
+  const at=clock();
+  game.advance(at);
+  stage.move(key,at);
+  const msg=game.press(key,at);
+  if(msg) judge(msg,at);
+  if(msg && msg!=='Off beat') {
+    music?.hit(key);
+    if(key===8) last.fill(at);
+    else last[key>>2]=at;
+  }
+});
+addEventListener('blur',pause);
+button.onclick=start;
+button.textContent='Play · Enter';
+button.disabled=false;
+function step(dt) {
+  if(mode==='pause') return;
+  if(mode==='play') {
+    b=manual?b+dt/beat:clock();
+    if(game.advance(b)) judge('Miss',b);
+    if(b>=length) finish();
+  } else b+=dt/beat;
+  stage.dance(b,dt,mode!=='play');
+}
+function render() { stage.render(); hud(); }
+if(manual) {
+  expose('fever',{get state(){return {mode,b,...game.stats};}}, {step,render});
+  step(0); render();
+}
+startLoop({manual,post:stage.post,step,render});
