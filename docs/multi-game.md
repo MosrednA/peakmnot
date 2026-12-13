@@ -22,8 +22,9 @@ for each game. `games.html` stores the links and `data-goal`; `peak/games/main.j
 `THUMBS` and switches links to source filenames on the development servers (5280, 5293 and 5296).
 
 The viewer starts with Mnot's rig and clips. Additional tabs show what a game adds: the downhill's chair, rider
-moves and finish party; Reaction Run's emoji, bumps, holes and finale. `peak/viewer/tabs.js` registers these in
-`GAMES` and loads each game's `viewer.js` on first use. `#downhill` and `#emoji` open those tabs directly. The
+moves and finish party; Reaction Run's emoji, bumps, holes and finale; Table Flip's tables, the grab, the charge,
+the flip and the finish dance. `peak/viewer/tabs.js` registers these in `GAMES` and loads each game's `viewer.js` on
+first use. `#downhill`, `#emoji` and `#flip` open those tabs directly. The
 climb uses the base Mnot tab.
 
 `server/peak_scores.py` maps the public routes in `PAGES`; game names come from `server/games.py`. The build lists

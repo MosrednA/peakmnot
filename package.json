@@ -8,6 +8,7 @@
     "build": "node tools/build.mjs"
   },
   "devDependencies": {
+    "cannon-es": "0.20.0",
     "esbuild": "0.28.2",
     "three": "0.186.1"
   }

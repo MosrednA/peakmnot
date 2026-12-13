@@ -278,14 +278,15 @@ class Handler(BaseHTTPRequestHandler):
 
 class App:
     def __init__(self, data_dir, keys, origins, trusted, static=False, route=None, clock=None, quiet=False,
-                 downhill_route=None, levels=None, emoji_route=None, arena=None):
-        """route, downhill_route, emoji_route: a game's route instead of its file's; levels: the games' other levels, as
+                 downhill_route=None, levels=None, emoji_route=None, arena=None, flip_route=None):
+        """route, downhill_route, emoji_route, flip_route: a game's route instead of its file's; levels: the games' other levels, as
         games.load() takes them (tests); arena: the arena's room server (arena.door()), or None."""
         self.db = Database(Path(data_dir) / "peak.sqlite3")
         kwargs = {"clock": clock} if clock else {}
         self.store = Store(self.db, keys, **kwargs)                 # the climb's; .for_game() for another's
         self.games = {game.name: game for game in games.load(peak_route=route, downhill_route=downhill_route,
-                                                             levels=levels, emoji_route=emoji_route)}
+                                                             levels=levels, emoji_route=emoji_route,
+                                                             flip_route=flip_route)}
         for game in self.games.values():
             self.store.for_game(game.name).house(game.house)
         self.route = self.games["peak"].route

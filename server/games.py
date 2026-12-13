@@ -18,9 +18,9 @@ so a game keeps its board when it grows a second level. A level is in LEVELS; th
 import re
 from pathlib import Path
 
-NAMES = ("peak", "downhill", "emoji")        # the games' pages; the first is the one at /
+NAMES = ("peak", "downhill", "emoji", "flip")        # the games' pages; the first is the one at /
 # Each game's levels after its first: ids of a-z and 0-9, in the order the game offers them.
-LEVELS = {"peak": (), "downhill": (), "emoji": ()}
+LEVELS = {"peak": (), "downhill": (), "emoji": (), "flip": ()}
 LEVEL = re.compile(r"^[a-z0-9]{1,16}$")
 HERE = Path(__file__).resolve().parent
 
@@ -119,6 +119,47 @@ EMOJI_WORDS = {
     "shame_note": "Runs that didn't add up. Their runners were told they came first.",
 }
 
+# Table Flip's: falls are the tables Mnot flipped itself (fewer is better: the rest went over in chain reactions),
+# dents the chain reactions.
+FLIP_HOUSE = (
+    ("house-standup", "Daily Standup", "Flipped every table, then gave a status update on each.", 151000, 42, 0),
+    ("house-agenda", "Any Other Business", "Item 44 on the agenda: why is the buffet on its side?", 187000, 39, 3),
+    ("house-wontfix", "Closed: Won't Fix", "Left the studio desks standing. Reopened. Flipped. Closed again.",
+     233000, 37, 5),
+    ("house-cable", "Cable Management", "Untangled the LAN party first. Then flipped it anyway.", 298000, 40, 2),
+    ("house-mute", "You're on Mute", "Shouted 'table flip!' at every table. Nobody heard.", 365000, 42, 0),
+    ("house-keynote", "Keynote Overrun", "Was due to flip at 10:00. Flipped at 10:47. Took questions.",
+     444000, 35, 7),
+)
+
+# What Table Flip's jokes say instead of the climb's.
+FLIP_WORDS = {
+    "too_fast_split": "Nice try: that stretch would take {can_ps:.0f} can-lengths a second. Even late for the "
+                      "keynote, Mnot walks at about {legs:.0f}.",
+    "skipped_split": "The gate opened without the terrace being cleared? Facilities would like a word.",
+    "burned": "I'm a teapot. This round is over; it went out with the last flipped table.",
+    "expired": "This round went flat: runs expire after a few hours, just like an open can.",
+    "route": "The hall has been rearranged since this page loaded. Reload and flip the new layout.",
+    "oversized": "That payload is bigger than the whole buffet. Mnot flips with hand luggage only.",
+    "too_fast": "Nice try: {can_ps:.0f} can-lengths a second. Even late for the keynote, Mnot walks at about "
+                "{legs:.0f}.",
+    "teleport": "Table Flip detected: cans don't teleport. Not even between breakout sessions.",
+    "levitate": "Mnot walks on the floor. The stage diving is at another conference.",
+    "bounds": "Off the terrace? That's the mountain. The conference is on the terrace.",
+    "gate": "Up the stairs before the gate opened? The rooftop party is for those who cleared the terrace.",
+    "body": "Straight through a table that was still standing? Flip it first. That's the whole point.",
+    "hold": "Walking off with the table still in your hands? Mnot flips tables, it doesn't move house.",
+    "grab": "Grabbed a table from across the room? Mnot's arms are rubber, but not that rubber.",
+    "launch": "Flipped a table that wasn't there to flip. The furniture remembers.",
+    "meter": "That flip had more power than the meter had charged. Gold is earned, not typed.",
+    "aim": "Flipped sideways off its own edge? Tables go over the far side. Physics checked.",
+    "chain": "A chain reaction from nowhere? Tables knock tables on, not the wifi.",
+    "tip": "A table went over without anyone touching it. Spooky. Also: not how it works.",
+    "start": "That round didn't start at the door. Helicopters aren't allowed.",
+    "finish": "Meeting adjourned with tables still standing? The minutes say otherwise.",
+    "shame_note": "Rounds that didn't add up. Their flippers were told they came first.",
+}
+
 
 class Game:
     """One game's board as the server knows it.
@@ -148,16 +189,18 @@ class Game:
                     claim=self.claim, replay=self.replay, page=self.page, level=level)
 
 
-def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None):
+def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None, flip_route=None):
     """Every game, its route loaded (or the one given, for tests), in NAMES' order, then each game's other levels:
     LEVELS' with their route files, or levels, {game: {level: route}}, for tests."""
     import downhill
     import emoji
+    import flip
     import route
     import verify
     peak = peak_route or route.Route.load()
     hill = downhill_route or downhill.Route.load()
     field = emoji_route or emoji.Route.load()
+    hall = flip_route or flip.Route.load()
     first = [
         Game("peak", peak, verify.verify, peak.run_speed, house=PEAK_HOUSE, perf=True),
         # the rider's legs and lean follow the keys (heels down to brake, tucked in), so its ghost needs them
@@ -167,9 +210,12 @@ def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None):
         # the field's seed deals the maze its ghost and its watching run in; the keys lean Mnot and peek the camera
         Game("emoji", field, emoji.verify, field.top_speed, house=EMOJI_HOUSE, words=EMOJI_WORDS, perf=True,
              replay=("v", "route", "phase", "seed", "samples", "events", "inputs")),
+        # every table set flying, when and how, so a watched round's tables go over as they did
+        Game("flip", hall, flip.verify, hall.top_speed, house=FLIP_HOUSE, words=FLIP_WORDS, perf=True,
+             replay=("v", "route", "phase", "samples", "events", "launches")),
     ]
     routes = {"peak": (route.Route, "run_speed"), "downhill": (downhill.Route, "top_speed"),
-              "emoji": (emoji.Route, "top_speed")}
+              "emoji": (emoji.Route, "top_speed"), "flip": (flip.Route, "top_speed")}
     out = list(first)
     for game in first:
         kind, speed = routes[game.name]

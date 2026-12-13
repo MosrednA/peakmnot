@@ -1,10 +1,11 @@
 # Peak Mnot's score server
 
 The high-score lists for [Peak Mnot](../peak/README.md) and its other mini games (the office-chair
-[downhill](../peak/downhill/README.md) and [Reaction Run](../peak/emoji/README.md)): a small server, Python's standard library and SQLite only, that takes a run
+[downhill](../peak/downhill/README.md), [Reaction Run](../peak/emoji/README.md) and [Table Flip](../peak/flip/README.md)): a small server, Python's standard library and SQLite only, that takes a run
 from a game, checks it step by step against the route and the game's physics, and only then puts the time on that
 game's board. In production the same server also serves the games, so pages and API share one origin. Below, "a
-climb" is the climb's run; the other games' work the same way ("Several games", "The downhill", "Reaction Run").
+climb" is the climb's run; the other games' work the same way ("Several games", "The downhill", "Reaction Run",
+"Table Flip").
 
 The game page's CSP permits the cookieless Plausible tracker and event requests at `https://stats.mosredna.eu`.
 Inline scripts are allowed by their hashes. The [game analytics reference](../peak/README.md#analytics) lists the
@@ -22,11 +23,12 @@ goals and the exclusions for development and manual tests.
 | `downhill.py`, `downhill.json` | The downhill's checker and its route (`peak/downhill/routedata.js`): the piste, the obstacles, the chair's feel |
 | `downhill_give.py` | What the chair's physics does to a step by itself (a push, a landing's snap, the snow's lift), for that checker |
 | `emoji.py`, `emoji.json` | Reaction Run's checker and its route (`peak/emoji/routedata.js`): Mnot on the snow, the rules, the board's fields |
+| `flip.py`, `flip.json` | Table Flip's checker and its round (`peak/flip/routedata.js`): the tables, the terraces, the rules |
 | `store.py`, `db.py` | The data: runs, players, the board, the Hall of Shame; the schema and its migrations |
 | `names.py`, `eggs.py` | The name filter, and what the server says to people poking at it |
 | `perf.py` | The perf runs that `peak.html?perf` sends, kept as JSON lines ([docs/performance.md](../docs/performance.md)) |
-| `export_route.py` | Refreshes `route.json` (or `downhill.json`, `emoji.json`) from the game (below) |
-| `test_peak_scores.py`, `test_peak_parts.py`, `test_downhill.py`, `test_downhill_give.py`, `test_emoji.py`, `fixtures/` | The tests, and real recorded climbs, rides and runs they replay |
+| `export_route.py` | Refreshes `route.json` (or `downhill.json`, `emoji.json`, `flip.json`) from the game (below) |
+| `test_peak_scores.py`, `test_peak_parts.py`, `test_downhill.py`, `test_downhill_give.py`, `test_emoji.py`, `test_flip.py`, `fixtures/` | The tests, and real recorded climbs, rides and runs they replay |
 | `browser_bot.js` | An end-to-end check: a bot that climbs in a real browser and submits like a player |
 
 ## Running it
@@ -123,7 +125,8 @@ and nothing reads them back.
 Each board comes with slow, silly records, put in place (or brought up to date) at every start from `games.py`.
 The climb's five: `while(true) climb()` 3:14.15, `404: Peak Not Found` 4:04.0, `Dial-up Dave` 5:12.0,
 `git push --force` 6:28.3 and `Ctrl+Alt+Defeat` 13:37.0; the downhill's ten, from `Out of Office` 2:42.0 to
-`O(n!) Slalom` 14:40.0; Reaction Run's seven, from `Several people are typing…` 2:31.0 to `Seen by 47` 8:32.0.
+`O(n!) Slalom` 14:40.0; Reaction Run's seven, from `Several people are typing…` 2:31.0 to `Seen by 47` 8:32.0; Table Flip's six, from
+`Daily Standup` 2:31.0 to `Keynote Overrun` 7:24.0.
 They are marked `house`: they rank by time like everyone else, so any run faster than theirs
 goes above them, but nobody can claim them or take their names, in any game (a look-alike name becomes a Mystery
 Can, with a note why). The games show them as ordinary rows, with their joke as a tooltip.
@@ -131,7 +134,7 @@ Can, with a note why). The games show them as ordinary rows, with their joke as 
 ## Several games
 
 One server, one database, one API: every game in `games.py` has a board under `/api/<game>/` (`peak` for the climb,
-`downhill`, `emoji` for Reaction Run), with the same endpoints, signatures, limits and eggs. What's a game's own is listed there: its route
+`downhill`, `emoji` for Reaction Run, `flip` for Table Flip), with the same endpoints, signatures, limits and eggs. What's a game's own is listed there: its route
 (what its runs are checked against), its checker, its house records, its words (a game may say the jokes its own
 way) and the numbers its finish sends. A run belongs to the game it was started in: another game's API doesn't know
 it. Players are shared: one player, with one secret and one name, in every game, and a new name in one game is the
@@ -229,6 +232,29 @@ prize; the recorded test runs took about ten seconds a stretch. Every field a de
 again until they like one; they're close enough in length that it saves little. After changing the deal, Mnot's moves
 or the rules, export the route again, `python -X utf8 server/export_route.py emoji`, and paste the line into the
 console of `http://127.0.0.1:5280/emoji.html?manual`.
+
+## Table Flip
+
+`flip.py` checks a round against `flip.json`: the 42 tables where they stand, the two terraces, the stairs and the
+gate, and the round's rules and chain physics, as `peak/flip/routedata.js` exports them. It doesn't run the tables'
+physics again (Cannon ES isn't deterministic across machines); it checks that everything the recording says could
+have happened:
+
+- the run starts at the start, still; the claim's time is the last sample, its falls the flips and its dents the
+  chains; the split is the gate's opening, no sooner than the walk there takes at nine tenths of Mnot's pace;
+- Mnot walks on the floor it's on, no faster than its legs, inside the terrace and never through a table that's
+  still standing on its own terrace; it goes up the stairs only once the gate is open, and stands still while it
+  holds a table;
+- a grab is within reach of a standing table on Mnot's terrace; a throw has a launch with its speed and direction:
+  no stronger than the meter can charge for that table's weight, a perfect only after the meter has reached gold,
+  aimed no more than 40° from where Mnot faces;
+- a chain is a table hit by another that was launched and still flying, near enough for that speed in that time,
+  each table at most once, and no faster than the hit can pass on for their weights;
+- a table tips only after it was launched, on its own terrace; 25 open the gate, then the roof; all 42 end the round.
+
+After changing a table, a rule, the meter or the chain physics, export the round again,
+`python -X utf8 server/export_route.py flip`, and paste the line into the console of
+`http://127.0.0.1:5280/flip.html?manual`.
 
 ## The replay check
 
@@ -334,6 +360,11 @@ the house records, one player in both, a run that only its own game knows.
 (`run`: 1:24.00 with two wrong ones, peeks, teetering on a hole's edge, saved once and over it once into the hole,
 at a frame rate all over the place; `clean`: 1:09.26, saved twice from a hole's edge; `pits`: three drops over a
 hole's edge and a bonk at 30 frames a second, 1:44.07), and the cheats its checker turns down.
+`test_flip.py` does it for Table Flip with the rounds in `fixtures/flip/` on their own copy of the round (`run`: the
+test bot's 47.18 s, 28 flips and 14 chains, at an uneven frame rate; `wander`: a bot walking between the tables),
+and the cheats: a quicker time, fewer flips, a start elsewhere, walking too fast or through a standing table, moving
+while holding one, a grab from afar, more power than the meter, an early perfect, a sideways aim, a chain from
+nowhere or across the room, a tip without a flight, the stairs before the gate.
 `test_downhill_give.py` replays honest rides the checker once turned down, each with a copy of the route it was
 ridden on (`fixtures/downhill/honest-<route>.json.gz`: whole runs, and stretches of others), and checks that what
 lets them through still turns down a push further than the obstacle reaches, a sidestep with a landing's flag,
@@ -351,6 +382,8 @@ then `python -X utf8 server/peak_scores.py --fixture latest --as NAME`. For a ri
 `downhill.html?manual&scores` stepped in real time ([its README](../peak/downhill/README.md#testing)), then
 `--fixture latest --as NAME --game downhill`. For a Reaction Run, a run played for real, or the autopilot in
 `emoji.html?manual&scores` (`emoji.autopilot()`, stepped with `emoji.step()` in real time), then `--game emoji`.
+For Table Flip, `node tools/flip_run.mjs` plays the bot's round headless (`--jitter` for an uneven frame rate) and
+prints the claim, the splits and the replay a page would send.
 `fixtures/climb` is such a climb
 (1:17.88, no falls); `fixtures/falls` slid into the ring's hole once on purpose (`stumble: ['ring']`, 1:24.04).
 The bot steers like `peak/dev/bots.js`'s `climb()` (round the ring too); teach it a new obstacle there first.
@@ -362,9 +395,9 @@ One container serves the game and the API: `Dockerfile` (python:3.12-slim, a non
 check on `/api/peak/health`), `docker-compose.yml` (the `peakmnot-data` volume, the environment) and `.mosdeploy.yml`
 for MosDeploy at <https://peakmnot.mosredna.eu>. The Dockerfile's first stage (node:24-bookworm-slim) runs
 `npm ci` and the production build, `tools/build.mjs`; so building the image needs the npm registry, and nothing
-else changes on the host. The image holds only what the build wrote, the games' pages (`peak.html`, `downhill.html`, `emoji.html`),
+else changes on the host. The image holds only what the build wrote, the games' pages (`peak.html`, `downhill.html`, `emoji.html`, `flip.html`),
 the page of all the games (`games.html`) and the viewer (`index.html`), the favicons, the web manifest,
-`models/mnot.glb` and `assets/`, and the server. The downhill is at `/downhill`, Reaction Run at `/emoji`, the page of all the games at
+`models/mnot.glb` and `assets/`, and the server. The downhill is at `/downhill`, Reaction Run at `/emoji`, Table Flip at `/flip`, the page of all the games at
 `/games` and the viewer at `/viewer` (`PAGES` in `peak_scores.py`; a route names its file, so it needs no line in
 `STATIC`). The server serves only those files (an allowlist), with a
 Content-Security-Policy that hashes the page's inline scripts.

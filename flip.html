@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- Table Flip, a mini game (peak/flip/README.md). The kit's (peak/kit/kit.css, peak/kit/README.md) and the title's
+     (peak/ui/title.css) ids and classes are what the modules look for, and the board's (peak/scores/scores.css,
+     peak/replays/replay.css). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Table Flip · Mnot Games</title>
+<!-- Privacy-friendly analytics by Plausible: views, and the goals of peak/flip/analytics.js -->
+<script async src="https://stats.mosredna.eu/js/pa-2BZDJF6nKHv_ruimg75Ar.js"></script>
+<script>
+  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+  plausible.init({ autoCapturePageviews: location.hostname === 'peakmnot.mosredna.eu' && !new URLSearchParams(location.search).has('manual') });
+</script>
+<meta name="description" content="Mnot at a tech conference on the mountain: flip all 42 tables on two terraces against the clock. Release on gold, and let the chain reactions do the rest.">
+<!-- the link preview in Slack, Discord, WhatsApp and the rest: share-flip.jpg is the title screen at 1200 x 630 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Peak Mnot">
+<meta property="og:title" content="Table Flip">
+<meta property="og:description" content="Mnot at a tech conference on the mountain: flip all 42 tables on two terraces against the clock. Release on gold, and let the chain reactions do the rest.">
+<meta property="og:url" content="https://peakmnot.mosredna.eu/flip">
+<meta property="og:image" content="https://peakmnot.mosredna.eu/share-flip.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mnot, a red soda can with big glasses, beside a conference table on a mountain terrace under the Table Flip logo">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="peak/scores/scores.css">
+<link rel="stylesheet" href="peak/replays/replay.css">
+<link rel="stylesheet" href="peak/ui/title.css">
+<link rel="stylesheet" href="peak/ui/preload.css">
+<link rel="preload" href="models/mnot.glb" as="fetch" crossorigin>
+<link rel="stylesheet" href="peak/kit/kit.css">
+<link rel="stylesheet" href="peak/kit/pad.css">
+<style>
+body { touch-action:none }
+.ts-logo { font-size:min(11vw,14vh,124px); gap:0.14em }
+.tag { padding:4px 14px; transform:rotate(-2deg); font-size:clamp(14px,2vw,21px); font-weight:600 }
+#timer, #meter { position:absolute; left:50%; transform:translateX(-50%) }
+#timer { top:12px; font-size:clamp(17px,4vw,25px); font-weight:700; padding:4px 10px; font-variant-numeric:tabular-nums }
+#radar { position:absolute; right:12px; top:60px; width:clamp(84px,11vw,120px); aspect-ratio:1 }
+#radar i, #radar b { position:absolute; width:9%; height:5%; border-radius:2px; background:#23786f }
+#radar .round { width:7%; height:7%; border-radius:50% }
+#radar .down { opacity:0.14 }
+#radar b { transform:translate(-50%,-50%); height:9%; border-radius:50%; background:var(--red); box-shadow:0 0 0 1.5px white }
+#radar .aim { background:var(--gold); outline:1px solid var(--ink) }
+#radar.open::before { content:'▲'; position:absolute; left:50%; top:-12px; transform:translateX(-50%); color:var(--gold); -webkit-text-stroke:1px var(--ink); font-size:22px }
+#deck { display:block; font-size:13px; font-weight:600; color:#23786f }
+#toast { top:max(100px,12%); left:4%; right:auto; align-items:start }
+#toast b { font-size:24px }
+@media (max-width:520px) { #title b { font-size:17px!important } #title { left:5px } #sound { right:5px } }
+#meter { bottom:16%; width:180px; padding:5px; background:var(--ink); text-align:center; color:white }
+#track { height:14px; border-radius:8px; background:linear-gradient(90deg,#67728e var(--gold-start),var(--gold) var(--gold-start)); position:relative }
+#needle { position:absolute; transform:translateX(-50%); width:4px; background:white; height:18px; top:-2px; border-radius:3px; box-shadow:0 0 0 2px var(--ink) }
+#finish { pointer-events:auto; text-align:center }
+#finish button, .touch { font:700 18px Fredoka,sans-serif; padding:9px 16px; color:var(--ink); background:var(--gold); cursor:pointer }
+.touch { display:none; position:absolute; bottom:28px; pointer-events:auto; touch-action:none; border-radius:50%; width:80px; height:80px; right:22px }
+#stick { left:22px; background:#fff7e8ba }
+@media (pointer:coarse) { .touch { display:block } #help { display:none } #meter { bottom:31% } }
+#help { font-size:15px; color:var(--ink) }
+@media (max-width:620px) { #help { white-space:normal; text-align:center; font-size:12px } }
+#title b { font-size:23px }
+#combo { color:#bb3226 }
+#hud:has(#finish:not([hidden])) .touch { display:none }
+/* Watching a round from the Hall of Fame (peak/replays/replay.css hides the climb's live HUD): the terrace keeps its
+   count, clock and map, the sound switch and its toasts; the card sits above the replay's controls, without its
+   button. Racing a ghost, the round is the player's own. */
+body.replay-watch #title { display:block !important }
+body.replay-watch #sound { display:inline-block !important }
+body.replay-watch #toast { display:flex !important }
+body.replay-watch .touch, body.replay-watch #finish #again { display:none !important }
+body.replay-watch #finish { bottom:calc(120px + env(safe-area-inset-bottom)) }
+@media (max-height:520px) {
+  .ts-logo { font-size:12vh }
+  .ts-tip, .ts-press, .tag { display:none }
+  #finish { bottom:8px; padding:8px }
+  #finish h1, #finish .time { font-size:22px }
+  #meter { bottom:9% }
+}
+</style>
+</head>
+<body class="preloading">
+<div id="preload"><div class="pl-can"><i></i><i></i></div><div class="pl-shadow"></div>
+  <div class="pl-name">Table Flip</div><div class="pl-bar card"><i></i></div></div>
+<div id="hud">
+  <div class="card" id="title"><span id="deck"></span><b id="count"></b><div id="stats"><span id="combo"></span></div></div>
+  <div class="card" id="timer">0:00.00</div>
+  <div class="card" id="radar" aria-label="Standing desks"></div>
+  <button id="sound" class="card" aria-pressed="true">Sound</button>
+  <div id="scores-hud"></div>
+  <div id="toast"><b></b><small class="card"></small></div>
+  <div id="meter" class="card" hidden><div id="track"><i id="needle"></i></div><span id="power"></span></div>
+  <div id="help"><kbd>WASD</kbd> move · Mouse aim · Hold <kbd>Space</kbd> or click to flip · <kbd>Esc</kbd> let go · <kbd>R</kbd> retry</div>
+  <button id="stick" class="card touch">Move</button>
+  <button id="flip" class="card touch">Flip</button>
+  <div id="title-screen" hidden>
+    <div class="ts-top"><h1 class="ts-logo">Table Flip</h1><div class="tag card">Two terraces. 42 tables. One clock.</div></div>
+    <div class="ts-howto card" id="title-howto" hidden>
+      <h2>How to play</h2>
+      <dl><dt>WASD / arrows / stick</dt><dd>Move or aim</dd>
+      <dt>Space / Flip / A</dt><dd>Tap to flip or hold to charge</dd>
+      <dt>Esc / B</dt><dd>Let go</dd><dt>R / Y</dt><dd>Restart</dd></dl>
+      <p>Hold Space or the left mouse button to grab the near edge. Aim forward with WASD or the mouse. Release on gold for full power. Keep holding for another chance. Esc or B lets go so you can switch sides. Café tables fly much farther than buffets!</p>
+    </div>
+    <div class="ts-bottom"><div class="ts-menu">
+      <button class="card ts-start" id="title-start">Start</button>
+      <button type="button" class="card" id="hall-of-fame">Hall of Fame</button>
+      <button class="card" id="title-help" aria-expanded="false" aria-controls="title-howto">How to play</button>
+      <button class="card" id="title-sound">Sound on</button></div>
+      <p class="ts-press"><span class="key">Press any key to start</span><span class="tap">Tap anywhere to start</span></p>
+      <p class="ts-tip card" id="title-tip"></p>
+    </div>
+  </div>
+  <div id="finish" class="card panel" hidden><h1>Meeting adjourned!</h1><div class="time"></div>
+    <p class="verdict"></p><button class="card" id="again">Play again <kbd class="key-only">R</kbd><i class="pg pg-y pad-only"></i></button></div>
+</div>
+<script type="importmap">
+{ "imports": {
+  "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+<script type="module" src="peak/flip/main.js"></script>
+<script>
+// The local development server disables caching and watches code, models and sound assets.
+if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !location.search.includes('manual')) {
+  let version;
+  async function checkUpdates() {
+    try {
+      const response = await fetch('/__dev_version', { cache: 'no-store' });
+      if (!response.ok) return;
+      const update = await response.json();
+      if (version !== undefined && update.version !== version) location.reload();
+      version = update.version;
+    } catch { /* The game stays playable while the development server restarts. */ }
+  }
+  checkUpdates();
+  setInterval(checkUpdates, 750);
+}
+</script>
+</body></html>

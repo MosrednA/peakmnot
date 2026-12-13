@@ -8,6 +8,7 @@ per line, so a diff shows what changed) and stops.
                                                        # from downhill.html?level=ice&manual
     python -X utf8 server/export_route.py emoji        # server/emoji.json, from peak/emoji/routedata.js (its board's
                                                        # fields too: the page takes a few seconds)
+    python -X utf8 server/export_route.py flip         # server/flip.json, from peak/flip/routedata.js
 """
 import json
 import re
@@ -30,6 +31,8 @@ GAMES = {
     "emoji": (HERE / "emoji.json", {"v", "game", "field", "deal", "board", "mnot", "touch", "warp", "prize", "finale",
                                     "crack", "quake", "teeter", "fields", "fingerprint"},
               "emoji.html", "(await import('./peak/emoji/routedata.js')).exportRoute(emoji)"),
+    "flip": (HERE / "flip.json", {"v", "game", "deck", "rules", "tables", "fingerprint"},
+             "flip.html", "(await import('./peak/flip/routedata.js')).exportRoute(flip)"),
 }
 
 

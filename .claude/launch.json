@@ -26,6 +26,12 @@
       "port": 5294
     },
     {
+      "name": "flip",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-c", "import sys; sys.path.insert(0, 'tools'); import dev_server as d; d.DevServer(('127.0.0.1', 5302), d.DevHandler).serve_forever()"],
+      "port": 5302
+    },
+    {
       "name": "emoji",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-c", "import sys; sys.path.insert(0, 'tools'); import dev_server as d; d.DevServer(('127.0.0.1', 5296), d.DevHandler).serve_forever()"],

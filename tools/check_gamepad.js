@@ -2,8 +2,8 @@
 // A controller in every mini game (peak/kit/gamepad.js, padmenu.js), with a virtual one: navigator.getGamepads,
 // the page's focus and the frame loop are stubbed, so every step is the same each run. Without a controller the climb
 // runs on; with one, its chip and hints show, A starts without a jump, the sticks walk and look, the buttons do what
-// the card says, two controllers or a lost focus or an unplug don't trip it, and the downhill and Reaction Run steer
-// by it.
+// the card says, two controllers or a lost focus or an unplug don't trip it, the downhill and Reaction Run steer by it,
+// and Table Flip walks, grabs, lets go and flips by it.
 async (page) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -42,7 +42,7 @@ async (page) => {
     await page.waitForFunction(ready, null, { polling: 100, timeout: 60000 });
     // the input is what's checked, not the picture: no drawing, which headless takes long over (the disco most)
     await page.evaluate(() => {
-      (window.peak ?? window.downhill ?? window.emoji).post.render = () => {};
+      (window.peak ?? window.downhill ?? window.emoji ?? window.flip).post.render = () => {};
       __step(0.5);
     });
   };
@@ -318,6 +318,42 @@ async (page) => {
     && r.spin < -1 && r.peek > 0.5, r);
   check('Reaction Run: Y is this field again, X a new one', r.again < 0.01 && r.clock < 0.3 && r.seed === 7, r);
   check('Reaction Run\'s card has only the rumble setting', r.card && r.rows.join() === 'rumble', r);
+
+  // ------------------------------------------------------------------ Table Flip
+  await open('flip.html', () => !!window.flip?.padMenu);
+  r = await page.evaluate(xbox => {
+    const f = flip, g = f.game, pad = __pad(xbox);
+    __pads = [pad];
+    __tap(pad, 0);
+    __step(2);                                   // the title's glide into the round
+    const started = !f.title.visible, from = g.pos.clone();
+    __tilt(pad, [0.8, 0, 0, 0]);
+    __step(0.4);
+    __tilt(pad, [0, 0, 0, 0]);
+    __step(0.1);
+    const walked = g.pos.distanceTo(from);
+    __tap(pad, 3);                               // Y: again, at the door beside the first desk
+    const again = Math.hypot(g.pos.x, g.pos.z - 5.16), clock = g.time;
+    __press(pad, 0);
+    __step(0.3);
+    const held = !!g.held;
+    __tap(pad, 1);                               // B lets go without flipping
+    const letGo = !g.held && g.flips === 0;
+    __press(pad, 0, false);
+    __step(0.1);
+    __press(pad, 0);
+    __step(0.3);
+    __press(pad, 0, false);
+    __step(0.2);
+    const flipped = g.flips;
+    __tap(pad, 9);
+    const rows = [...document.querySelectorAll('#pad-card .pad-row')].map(row => row.dataset.key);
+    return { started, walked, again, clock, held, letGo, flipped, card: f.padMenu.open, rows };
+  }, XBOX);
+  check('Table Flip: A starts the round, the stick walks', r.started && r.walked > 1, r);
+  check('Table Flip: Y is the round again, A grabs, B lets go, A flips', r.again < 0.01 && r.clock === 0 && r.held
+    && r.letGo && r.flipped === 1, r);
+  check('Table Flip\'s card has only the rumble setting', r.card && r.rows.join() === 'rumble', r);
 
   check('no errors on any page', errors.length === 0, errors);
   const failed = checks.filter(c => !c.pass);
