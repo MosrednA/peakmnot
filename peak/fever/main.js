@@ -175,11 +175,11 @@ function step(dt) {
     if(game.advance(b)) judge('Miss',b);
     if(b>=length) finish();
   } else b+=dt/beat;
-  stage.dance(b,dt,mode!=='play');
+  stage.dance(b,mode!=='play');
 }
 function render() { stage.render(); hud(); }
 if(manual) {
-  expose('fever',{get state(){return {mode,b,...game.stats};}}, {step,render});
+  expose('fever',{get state(){return {mode,b,...game.stats};},feet:stage.feet}, {step,render});
   step(0); render();
 }
 startLoop({manual,post:stage.post,step,render});

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { createStage } from '../kit/stage.js';
 import { loadMnot } from '../mnot/mnot.js';
-import { Pose } from '../mnot/pose.js';
+import { dancer } from './dance.js';
 
 const tau = Math.PI*2;
 function sunset() {
@@ -57,8 +57,7 @@ export async function setup(manual) {
   scene.add(camera);
   const m = await loadMnot();
   scene.add(m.root);
-  const pose = new Pose(m);
-  const arms = pose.arms.map(a=>({...a,hand:m.model.getObjectByName(a.side>0?'hand_L':'hand_R')}));
+  const performer = dancer(m);
   const deck = new T.Mesh(new T.CylinderGeometry(2.24,2.38,.35,96),new T.MeshStandardMaterial({color:0x432662}));
   deck.position.y = -.18;
   deck.receiveShadow = true;
@@ -90,52 +89,14 @@ export async function setup(manual) {
   }
   frame();
   addEventListener('resize',frame);
-  const last = [null,null];
-  let spin = -100;
-  function move(key,b) {
-    if (key===8) spin=b;
-    else last[key<4?0:1] = { key:key%4,b };
-  }
-  const z = new T.Vector3(0,0,1), x = new T.Vector3(1,0,0);
-  const dir = (x,y,z)=>new T.Vector3(x,y,z).normalize();
-  function dance(b,dt,show) {
-    const groove = Math.sin(Math.PI*b), pulse = (.5+.5*Math.cos(tau*b))**3;
-    const turn = T.MathUtils.clamp((b-spin)/1.44,0,1);
-    const jump = Math.sin(turn*Math.PI);
-    m.animator.play(show?'Dance':'Idle',.14);
-    m.animator.update(dt);
-    const weight = last.map(hit=>hit ? Math.max(0,Math.min(1,(b-hit.b)*7,(1-b+hit.b)*2)) : 0);
-    const squat = last.every(hit=>hit?.key===2)?Math.min(...weight):0;
-    const lean = last.reduce((acc,h,i)=>acc+([ -1,0,0,1 ][h?.key]||0)*weight[i],0);
-    m.root.position.set(.103*groove+.115*lean,.51*jump,0);
-    m.root.rotation.set(.05*pulse,.21*groove+tau*T.MathUtils.smoothstep(turn,0,1),-.075*groove-.105*lean);
-    const squash = .075*pulse+.26*squat-.08*jump;
-    m.root.scale.set(1+squash*.52,1-squash,1);
-    if (!show) {
-      for (const leg of pose.legs) {
-        pose.turn(leg.thigh,z,.14*leg.side+.14*groove+leg.side*jump*.64);
-        pose.turn(leg.thigh,x,-.56*Math.max(0,leg.side*groove));
-      }
-      for(const arm of arms) {
-        const s = arm.side, i = s>0?1:0, k = last[i]?.key;
-        const upper = dir(s*.64,-.74,.35), fore = dir(s*.5,.34+.53*s*groove,.79);
-        if(k!=null) {
-          const cross = (s===1?k===0:k===3);
-          const target = [dir(-1,.03,.24),dir(.31*s,1,.12),dir(.23*s,-1,.21),dir(1,.03,.24)][k];
-          upper.lerp(cross?dir(-.26*s,-.3,1):target,weight[i]).normalize();
-          fore.lerp(cross?dir(-s,.38,.1):target,weight[i]).normalize();
-        }
-        upper.lerp(dir(s,.2,.1),jump).normalize();
-        fore.lerp(dir(s,.5,.1),jump).normalize();
-        pose.aim(arm.upper,arm.fore,upper,1);
-        pose.aim(arm.fore,arm.hand,fore,1);
-      }
-    }
+  function dance(b,show) {
+    performer.dance(b,show);
+    const pulse = (.5+.5*Math.cos(tau*b))**3;
     bars.forEach((bar,i)=>{
       bar.scale.y = .14+(.3+pulse*.26)*(.5+.5*Math.sin(i*1.53+b*3))+.16*Math.cos(i*.28);
       bar.position.y = bar.scale.y*.5-.05;
     });
     rings[0].scale.setScalar(1+.06*pulse);
   }
-  return { ...stage, dance, move, reset() { last.fill(null); spin=-100; } };
+  return { ...stage, ...performer, dance };
 }

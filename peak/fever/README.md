@@ -16,5 +16,9 @@ points, within 175 ms earns 60. Each ten consecutive hits adds a multiplier up t
 notes break the chain. In the 16-beat freestyle break, earn 150 points per beat for changing moves
 or 50 for repeating the previous beat's move.
 
+The beat drives heel flicks, forward kicks, side kicks and cross-steps. The supporting ankle stays
+fixed while the knee bends to meet the hip. Matching sideways inputs trigger a dab, opposite vertical
+inputs a disco lean, both down a squat and both up a stretch. Space adds a wind-up and landing.
+
 Run `node --test tools/check_fever.mjs`. For deterministic browser checks open `fever.html?manual`
-without music, press Enter and use `fever.step(seconds)` and `fever.state`.
+without music, press Enter and use `fever.step(seconds)`, `fever.state` and `fever.feet()` (world poses).

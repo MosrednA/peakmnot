@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { Group, Quaternion, Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { dancer } from '../peak/fever/dance.js';
 import { beat, chart, round, length } from '../peak/fever/chart.js';
 
 test('full chart, including chords and spins, awards each note once',()=>{
@@ -29,4 +33,34 @@ test('freestyle pays once per beat with a bonus for changing moves',()=>{
   for(const i of [80,80,81,82]) g.press(i===82?3:1,i);
   assert.equal(g.stats.freestyle,3);
   assert.equal(g.stats.score,350);
+});
+
+test('the supporting shoe stays planted through four step patterns and a spin lands flat',async()=>{
+  const file = await readFile(new URL('../models/mnot.glb',import.meta.url));
+  const {scene:model} = await new GLTFLoader().parseAsync(new Uint8Array(file).buffer,'');
+  const root = new Group();
+  root.add(model);
+  const player = dancer({model,root});
+  player.dance(0,false);
+  const stance = player.feet();
+  function planted(foot,i) {
+    const position = new Vector3().fromArray(foot.position);
+    const rotation = new Quaternion().fromArray(foot.rotation).normalize();
+    assert.ok(position.distanceTo(new Vector3(i===0?.19:-.19,.075,0)) < .00001);
+    assert.ok(rotation.angleTo(new Quaternion().fromArray(stance[i].rotation).normalize()) < .0001);
+  }
+  for(let frame=0;frame<512;frame++) {
+    const b = frame/32;
+    player.dance(b,true);
+    const feet = player.feet();
+    const index = Math.floor(b)%2===0 ? 1 : 0;
+    planted(feet[index],index);
+    if(b%1===0) planted(feet[1-index],1-index);
+    if(b%4===.5) assert.ok(feet[1-index].position[1]>.2);
+  }
+  player.move(8,16);
+  player.dance(16.65,false);
+  assert.ok(player.feet().every(f=>f.position[1]>.55));
+  player.dance(18,false);
+  player.feet().forEach(planted);
 });
