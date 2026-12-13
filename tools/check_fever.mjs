@@ -4,26 +4,44 @@ import { readFile } from 'node:fs/promises';
 import { Group, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dancer } from '../peak/fever/dance.js';
-import { beat, chart, round, length } from '../peak/fever/chart.js';
+import { beat, chart, round, length, stride } from '../peak/fever/chart.js';
 
 test('full chart, including chords and spins, awards each note once',()=>{
   const game = round();
   for(const {i,key} of chart()) {
     assert.ok(key>=0 && key<=8);
-    assert.equal(game.advance(i),false);
-    assert.equal(game.press(key,i),'Perfect!');
+    game.advance(i);
+    assert.equal(game.press(key,i),key<4?'':'Perfect!');
+    if(key===2) game.release(i===9?11.2:i+.1);
   }
   game.advance(length);
   assert.equal(game.stats.best,chart().length);
   assert.equal(game.stats.missed,0);
+  assert.equal(game.stats.crashes,0);
+  assert.equal(game.stats.cleared,44);
 });
-test('early, late, duplicate and wrong inputs',()=>{
+test('collisions recover the route and a tap does not clear a hold tunnel',()=>{
   const g=round();
-  assert.equal(g.press(0,-.12/beat),'Good!');
-  assert.equal(g.press(0,0),'Off beat');
-  assert.equal(g.press(1,2),'Off beat');
-  assert.equal(g.press(3,2+.07/beat),'Perfect!');
-  assert.equal(g.advance(4+.18/beat),true);
+  assert.equal(g.advance(.7),'Crash!');
+  assert.equal(g.runner(1.3).x,-1);
+  g.press(3,3);
+  assert.equal(g.advance(4),'Clear!');
+  g.press(1,6);
+  assert.equal(g.advance(7),'Clear!');
+  g.press(2,9);
+  g.release(9.2);
+  assert.equal(g.advance(11.2),'Crash!');
+  assert.equal(g.stats.crashes,2);
+  assert.equal(g.stats.combo,0);
+});
+test('early, late, duplicate and wrong dance inputs',()=>{
+  const g=round();
+  g.advance(15);
+  assert.equal(g.press(7,16-.12/beat),'Good!');
+  assert.equal(g.press(7,16),'Off beat');
+  assert.equal(g.press(6,18),'Off beat');
+  assert.equal(g.press(4,18+.07/beat),'Perfect!');
+  assert.equal(g.advance(20+.18/beat),'Miss');
   assert.equal(g.stats.combo,0);
   assert.equal(g.stats.missed,1);
   assert.equal(g.stats.score,160);
@@ -42,6 +60,18 @@ async function loadDancer() {
   root.add(model);
   return dancer({model,root});
 }
+
+test('running shoes match the speed of the road during contact',async()=>{
+  const player=await loadDancer(), game=round();
+  for(const [i,b] of [[1,0],[0,.5]]) {
+    player.dance(b,false,game.runner(b));
+    const start=player.feet()[i].position;
+    player.dance(b+.2,false,game.runner(b+.2));
+    const end=player.feet()[i].position;
+    assert.ok(Math.abs(start[2]-end[2]-.2*stride)<1e-5);
+    assert.ok(Math.abs(end[1]-.075)<1e-5);
+  }
+});
 
 test('the supporting shoe stays planted through four step patterns and a spin lands flat',async()=>{
   const player = await loadDancer();

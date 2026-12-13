@@ -1,6 +1,7 @@
 import { Vector3, Quaternion, MathUtils } from 'three';
 import { Pose } from '../mnot/pose.js';
 import { routine } from './specials.js';
+import { stride } from './chart.js';
 
 const pi = Math.PI, tau = 2*pi;
 const up = new Vector3(0,1,0), right = new Vector3(1,0,0), front = new Vector3(0,0,1);
@@ -47,13 +48,13 @@ export function dancer(m) {
     pose.aim(shin,foot,ankle.clone().sub(knee).normalize(),1);
     place(m.root,foot,ankle);
     foot.quaternion.copy(shin.getWorldQuaternion(new Quaternion()).invert())
-      .multiply(m.root.quaternion)
+      .multiply(m.root.getWorldQuaternion(new Quaternion()))
       .multiply(new Quaternion().setFromAxisAngle(up,yaw))
       .multiply(new Quaternion().setFromAxisAngle(right,pitch))
       .multiply(flat);
   }
 
-  function dance(b,show) {
+  function dance(b,show,run) {
     for(const {o,p,q} of rest) { o.position.copy(p); o.quaternion.copy(q); }
     const step = Math.floor(b), t = b-step;
     const support = step%2===0 ? -1 : 1;
@@ -89,6 +90,10 @@ export function dancer(m) {
     const hips = .166*sway+.064*dab+.046*punch;
     const drop = .085*bounce+.145*squat+.09*load+.045*cross-.045*stretch;
     const center = new Vector3(hips,.567-drop,-.04-.105*squat+.044*Math.sin(tau*b));
+    if(run) {
+      center.x*=.6;
+      center.y+=.074*Math.sin(2*pi*(b-.12))**2-.09*run.low;
+    }
     if(act) center.lerp(act.hips,mix);
     place(m.root,body,center);
     const roll = .23*sway-.44*dab+.37*disco-.16*punch;
@@ -106,9 +111,21 @@ export function dancer(m) {
         [ .26,.18,.10,-.31], [-.19,.15,.29,-.23]
       ][style];
       const ankle = new Vector3(s*(.19+out*lift+.23*jump),.075+height*lift+.09*jump,forward*lift);
+      if(run) {
+        // During contact the sneaker travels backwards as fast as the road.
+        // On the return stroke the knee drives forward and the heel rises.
+        const phase=(b+8+(s>0?.5:0))%1;
+        const back=smooth(phase,.22,1);
+        const kick=Math.sin(pi*back);
+        ankle.z=stride*(.11-phase+back);
+        ankle.y=.075+.23*kick+.16*run.height+.12*jump;
+        ankle.x=s*(.17+.08*kick+.28*run.height+.19*jump);
+        ankle.z=ankle.z*(1-run.low)+.27*run.low;
+      }
       const target = act?.leg(s);
       if(target) ankle.lerp(target.ankle,mix);
-      plant(leg,ankle,blend(tip*lift+.42*jump,target?.pitch),blend(s*(.14+.27*lift),target?.yaw));
+      plant(leg,ankle,blend(run ? run.height*.38 : tip*lift+.42*jump,target?.pitch),
+        blend(s*(.14+(run?0:.27*lift)),target?.yaw));
     }
     for(const arm of arms) {
       const s = arm.side, i = s>0?1:0, k = hits[i]?.key;

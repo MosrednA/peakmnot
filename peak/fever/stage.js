@@ -2,6 +2,7 @@ import * as T from 'three';
 import { createStage } from '../kit/stage.js';
 import { loadMnot } from '../mnot/mnot.js';
 import { dancer } from './dance.js';
+import { runway, spacing } from './runway.js';
 
 const tau = Math.PI*2;
 function sunset() {
@@ -56,19 +57,22 @@ export async function setup(manual) {
   camera.add(backdrop);
   scene.add(camera);
   const m = await loadMnot();
-  scene.add(m.root);
+  const rider=new T.Group(), podium=new T.Group();
+  rider.add(m.root);
+  scene.add(rider,podium);
+  const updateRoad=runway(scene,camera);
   const performer = dancer(m);
   const deck = new T.Mesh(new T.CylinderGeometry(2.24,2.38,.35,96),new T.MeshStandardMaterial({color:0x432662}));
   deck.position.y = -.18;
   deck.receiveShadow = true;
-  scene.add(deck);
+  podium.add(deck);
   const rings = [];
   for (const [radius,color] of [[.98,0xff81d7],[1.08,0xffd06a],[2.2,0x68efff],[2.3,0xff62ac]]) {
     const ring = new T.Mesh(new T.TorusGeometry(radius,.016,8,96),new T.MeshBasicMaterial({color}));
     ring.rotation.x = Math.PI/2;
     ring.position.y = radius>2.2?-.14:.006;
     ring.userData.outlineParameters = {visible:false};
-    scene.add(ring);
+    podium.add(ring);
     rings.push(ring);
   }
   const bars = [];
@@ -76,7 +80,7 @@ export async function setup(manual) {
     const bar = new T.Mesh(new T.BoxGeometry(.091,1,.08),new T.MeshBasicMaterial({
       color:new T.Color().setHSL(.52+(i+24)*.008,.93,.67)}));
     bar.position.set(i*.132,0,-1.55);
-    scene.add(bar);
+    podium.add(bar);
     bars.push(bar);
   }
   function frame() {
@@ -85,16 +89,31 @@ export async function setup(manual) {
     camera.setViewOffset(innerWidth,innerHeight,-offset,0,innerWidth,innerHeight);
     const height = 80*Math.tan(camera.fov*Math.PI/360);
     backdrop.scale.set(height*Math.max(16/9,camera.aspect*(1+2*offset/innerWidth)),height,1);
-    const dist = Math.max(4.85,5.9/camera.aspect);
-    camera.position.set(0,.73+dist*.23,dist);
-    camera.lookAt(0,.73,0);
-    stage.aimSun(new T.Vector3(0,.7,0));
   }
   frame();
   addEventListener('resize',frame);
-  function dance(b,show) {
-    const name = performer.dance(b,show);
+  function dance(b,show,p) {
+    const smooth=T.MathUtils.smoothstep;
+    const orbit=show?0:smooth(b,79.7,82)*smooth(95.6-b,0,2.3);
+    const angle=Math.PI*orbit;
+    podium.visible=show;
+    const dist=show?Math.max(4.85,5.9/camera.aspect):Math.max(6.6,9.25/camera.aspect)-orbit;
+    const x=show?0:p.x*spacing;
+    const follow=x*(.24+.76*orbit);
+    camera.position.set(follow+dist*Math.sin(angle),show?.73+dist*.23:3.15-orbit*1.25,dist*Math.cos(angle));
+    camera.lookAt(follow,show?.73:.97,show?0:-3.1*(1-orbit));
+    stage.aimSun(new T.Vector3(x,.7,0));
+    rider.position.set(x,show?0:p.height*.98+.12*Math.abs(p.lean),0);
+    rider.rotation.set(0,show?0:Math.PI,0);
+    rider.scale.y=1;
+    const name = performer.dance(b,show,show?null:p);
+    if(!show) {
+      rider.rotation.z=.27*p.lean+.51*p.impact*Math.sin(b*18);
+      rider.rotation.x=-.57*p.low+.18*p.height;
+      rider.scale.y=1-.37*p.low-.19*p.impact;
+    }
     const pulse = (.5+.5*Math.cos(tau*b))**3;
+    updateRoad(b,show,pulse);
     bars.forEach((bar,i)=>{
       bar.scale.y = .14+(.3+pulse*.26)*(.5+.5*Math.sin(i*1.53+b*3))+.16*Math.cos(i*.28);
       bar.position.y = bar.scale.y*.5-.05;
