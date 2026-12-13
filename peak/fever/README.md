@@ -7,8 +7,9 @@ with `python tools/dev_server.py` and open [fever.html](http://127.0.0.1:5280/fe
 It uses the shared stage, loop, model and pose helpers. The production pages, viewer and score server
 do not include this experiment.
 
-Press Enter to play. Hit blue arrows with WASD and red arrows with the arrow keys as they enter the
-rings. Play pairs together. Two gold stars mean one Space press. Esc pauses, Enter resumes or plays
+Press Enter to play. Both lanes sit together to the left of Mnot. Hit blue arrows with WASD and red
+arrows with the arrow keys as they enter the rings. Play pairs together. Two gold stars mean one Space
+press. Esc pauses, Enter resumes or plays
 again, and R restarts while paused.
 
 The 112 BPM Web Audio clock drives 128 beats after a four-click count-in. Within 75 ms earns 100

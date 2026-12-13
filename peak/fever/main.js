@@ -10,9 +10,11 @@ const menu = document.querySelector('section'), button = document.querySelector(
 const title = document.querySelector('h1'), message = document.querySelector('p'), hint = document.querySelector('small');
 const colors = ['#52ebff','#ff587e','#ffe966'];
 let game = round(), mode = 'title', b = 0, ctx, music, flash, last = [-10,-10];
-let w,h,u,specialName;
+let w,h,u,center,specialName;
 function resize() {
   w=innerWidth; h=innerHeight; u=Math.min(w/12,h/10);
+  center=w/2+stage.offset;
+  menu.style.left=2*stage.offset+'px';
   const ratio = Math.min(2,devicePixelRatio);
   canvas.width=w*ratio; canvas.height=h*ratio;
   canvas.style.width=w+'px'; canvas.style.height=h+'px';
@@ -55,11 +57,11 @@ function tile(x,y,key) {
 function hud() {
   g.clearRect(0,0,w,h);
   const playing = mode==='play';
-  const y=h*.695, gap=Math.min(w*.35,h*.54);
+  const y=h*.695, lanes=w/2-3.52*u;
   const pulse = (.5+.5*Math.cos(b*Math.PI*2))**4;
   const s = game.stats;
   for(let i=0;i<2;i++) {
-    const x=w/2+(i?gap:-gap), color=colors[i];
+    const x=lanes+(i?.94:-.94)*u, color=colors[i];
     box(x,h*.46,1.57*u,h*.61,.8*u,'#140c39a8',color+'88');
     const active = playing && b-last[i]<.35;
     box(x,y,u*1.39,u*1.24,.62*u,active?color:'#27164a',color);
@@ -77,8 +79,9 @@ function hud() {
     }
     const deck = i?glyph:labels.slice(0,4);
     deck.forEach((k,j)=>{
-      box(x+(j-1.5)*u*.6,h*.825,u*.51,u*.53,u*.1,'#190c38',color);
-      text(k,x+(j-1.5)*u*.6,h*.825,u*(i?.33:.25));
+      const keyX=x+(j-1.5)*u*.42;
+      box(keyX,h*.825,u*.36,u*.46,u*.08,'#190c38',color);
+      text(k,keyX,h*.825,u*(i?.29:.21));
     });
   }
   if(!playing) {
@@ -88,17 +91,17 @@ function hud() {
   box(w/2,h*.046,w*.84,.065*u,.05*u,'#ffffff44');
   const progress = Math.max(0,b/length)*w*.84;
   box(w*.08+progress/2,h*.046,progress,.065*u,.05*u,'#ffe86c');
-  text((specialName || sections[Math.max(0,Math.floor(b/16))]).toUpperCase(),w/2,h*.107,.33*u);
-  text(String(s.score).padStart(6,'0'),w/2,h*.17,.46*u,'#ffe86c');
+  text((specialName || sections[Math.max(0,Math.floor(b/16))]).toUpperCase(),center,h*.107,.33*u);
+  text(String(s.score).padStart(6,'0'),center,h*.17,.46*u,'#ffe86c');
   g.shadowColor='#210931'; g.shadowBlur=.12*u;
-  if (b<0) text(String(Math.min(4,Math.ceil(-b))),w/2,h*.26,.69*u);
+  if (b<0) text(String(Math.min(4,Math.ceil(-b))),center,h*.26,.69*u);
   else if(flash && b-flash.b<.88) {
-    text(flash.msg,w/2,h*.252-(b-flash.b)*u*.22,.43*u,flash.color);
+    text(flash.msg,lanes,h*.905,.35*u,flash.color);
   }
-  box(w/2,h*.85,3.2*u,.56*u,.3*u,'#1b103ce8');
-  text(s.combo+' COMBO',w/2,h*.85,.35*u);
+  box(center,h*.85,3.2*u,.56*u,.3*u,'#1b103ce8');
+  text(s.combo+' COMBO',center,h*.85,.35*u);
   g.shadowBlur=0;
-  text(b>=79.5 && b<95.5?'ANY MOVE ON THE BEAT  •  MIX IT UP':'★  SPACE TO SPIN     /     ESC  PAUSE',w/2,h*.93,.208*u,'#ffecab');
+  text(b>=79.5 && b<95.5?'ANY MOVE ON THE BEAT  •  MIX IT UP':'★  SPACE TO SPIN     /     ESC  PAUSE',center,h*.93,.208*u,'#ffecab');
 }
 function clock() { return manual?b:music.now(); }
 function start() {

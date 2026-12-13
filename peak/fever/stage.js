@@ -80,9 +80,12 @@ export async function setup(manual) {
     bars.push(bar);
   }
   function frame() {
+    // Frame the whole stage to the right of the two adjacent rhythm lanes.
+    const offset = Math.min(innerWidth/12,innerHeight/10)*1.85;
+    camera.setViewOffset(innerWidth,innerHeight,-offset,0,innerWidth,innerHeight);
     const height = 80*Math.tan(camera.fov*Math.PI/360);
-    backdrop.scale.set(height*camera.aspect,height,1);
-    const dist = Math.max(4.85,4.35/camera.aspect);
+    backdrop.scale.set(height*Math.max(16/9,camera.aspect*(1+2*offset/innerWidth)),height,1);
+    const dist = Math.max(4.85,5.9/camera.aspect);
     camera.position.set(0,.73+dist*.23,dist);
     camera.lookAt(0,.73,0);
     stage.aimSun(new T.Vector3(0,.7,0));
@@ -99,5 +102,5 @@ export async function setup(manual) {
     rings[0].scale.setScalar(1+.06*pulse);
     return name;
   }
-  return { ...stage, ...performer, dance };
+  return { ...stage, ...performer, dance, get offset() { return -camera.view.offsetX; } };
 }
