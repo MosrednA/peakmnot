@@ -83,7 +83,6 @@ export function track(ctx) {
   schedule();
   const timer = setInterval(schedule,50);
   return { now:()=> (ctx.currentTime-start)/beat,
-    crash:()=>tone(ctx.currentTime,165,.23,.26,'triangle',43),
     hit:key => tone(ctx.currentTime,hz(key===8?86:key<4?74:81),.14,.12,'triangle'),
     stop() { clearInterval(timer); out.disconnect(); } };
 }

@@ -1,6 +1,6 @@
 import { startLoop, expose } from '../kit/loop.js';
 import { setup } from './stage.js';
-import { beat, keys, glyph, labels, sections, length, round, crossing } from './chart.js';
+import { beat, keys, glyph, labels, sections, length, round } from './chart.js';
 import { track } from './music.js';
 
 const manual = new URLSearchParams(location.search).has('manual');
@@ -57,7 +57,7 @@ function tile(x,y,key) {
 function hud() {
   g.clearRect(0,0,w,h);
   const playing = mode==='play';
-  const y=h*.695, lanes=w/2-Math.min(w/2-2*u,4.7*u);
+  const y=h*.695, lanes=w/2-3.52*u;
   const pulse = (.5+.5*Math.cos(b*Math.PI*2))**4;
   const s = game.stats;
   for(let i=0;i<2;i++) {
@@ -66,20 +66,14 @@ function hud() {
     const active = playing && b-last[i]<.35;
     box(x,y,u*1.39,u*1.24,.62*u,active?color:'#27164a',color);
     box(x,y,(1.13+pulse*.11)*u,(.99+pulse*.11)*u,u,'#211243',active?'white':color);
-    text(i?'DANCE':'RUN',x,h*.12,u*.26,color);
+    text(i?'ARROWS':'WASD',x,h*.12,u*.26,color);
     if (!playing) tile(x,y,i?5:1);
     if (playing) {
       for (const n of game.notes) {
         const d=n.i-b;
-        if (n.done || d>3.2 || (n.key<4 && !n.hold && d<-.29) || (n.key!==8 && n.key>>2!==i)) continue;
+        if (n.done || d>3.2 || (n.key!==8 && n.key>>2!==i)) continue;
         g.globalAlpha = Math.min(1,(3.2-d)*3);
-        const ty=y-Math.max(n.hold?0:-.4,d)*h*.148;
-        if(n.hold) {
-          const tail=Math.max(0,Math.min(1,n.hold+crossing+d))*u;
-          box(x,ty-.55*u-tail*.5,u*.92,tail+.18*u,.12*u,'#2976a7',color);
-          text('HOLD',x,ty-.75*u,.22*u);
-        }
-        tile(x,ty,n.key);
+        tile(x,y-d*h*.148,n.key);
         g.globalAlpha=1;
       }
     }
@@ -91,7 +85,7 @@ function hud() {
     });
   }
   if(!playing) {
-    if(mode==='title') message.textContent=specialName || 'Three lanes. One dancing can.';
+    if(mode==='title') message.textContent=specialName || 'One can. Zero shame.';
     return;
   }
   box(w/2,h*.046,w*.84,.065*u,.05*u,'#ffffff44');
@@ -107,7 +101,7 @@ function hud() {
   box(center,h*.85,3.2*u,.56*u,.3*u,'#1b103ce8');
   text(s.combo+' COMBO',center,h*.85,.35*u);
   g.shadowBlur=0;
-  text(b>=79.5 && b<95.5?'ANY MOVE ON THE BEAT  •  MIX IT UP':'A D  SHIFT    W  JUMP    S  DUCK    ★  SPACE    ESC  PAUSE',center,h*.93,.193*u,'#ffecab');
+  text(b>=79.5 && b<95.5?'ANY MOVE ON THE BEAT  •  MIX IT UP':'★  SPACE TO SPIN     /     ESC  PAUSE',center,h*.93,.208*u,'#ffecab');
 }
 function clock() { return manual?b:music.now(); }
 function start() {
@@ -145,11 +139,10 @@ function finish() {
   title.textContent=s.score+' PTS';
   message.textContent=s.perfect+' perfect  ·  '+s.good+' good  ·  '+s.missed+' missed';
   button.textContent='Again · Enter';
-  hint.textContent=s.cleared+' gates cleared  ·  '+s.crashes+' crashes  ·  Best combo '+s.best;
+  hint.textContent='Best combo '+s.best+'  ·  Freestyle '+s.freestyle+'/16';
 }
 function judge(msg,at) {
-  if(msg==='Crash!') music?.crash();
-  flash={msg,b:at,color:['Crash!','Miss','Off beat'].includes(msg)?'#ffa4bc':'#fff893'};
+  flash={msg,b:at,color:['Miss','Off beat'].includes(msg)?'#ffa4bc':'#fff893'};
 }
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey) return;
@@ -171,16 +164,8 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape') return pause();
   if(key<0) return;
   const at=clock();
-  const outcome=game.advance(at);
-  if(outcome) judge(outcome,at);
-  if(key<4) last[0]=at;
-  if(key===8) stage.move(key,at);
-  else if(key>=4) {
-    // Both arms perform the gesture. Mirror directions in the chase view.
-    const gesture=[3,1,2,0][key-4];
-    stage.move(gesture,at);
-    stage.move(gesture+4,at);
-  }
+  game.advance(at);
+  stage.move(key,at);
   const msg=game.press(key,at);
   if(msg) judge(msg,at);
   if(msg && msg!=='Off beat') {
@@ -189,10 +174,7 @@ addEventListener('keydown',e=>{
     else last[key>>2]=at;
   }
 });
-addEventListener('keyup',e=>{
-  if(e.code==='KeyS') game.release(mode==='play'?clock():b);
-});
-addEventListener('blur',()=>{ pause(); game.release(b); });
+addEventListener('blur',pause);
 button.onclick=start;
 button.textContent='Play · Enter';
 button.disabled=false;
@@ -200,16 +182,14 @@ function step(dt) {
   if(mode==='pause') return;
   if(mode==='play') {
     b=manual?b+dt/beat:clock();
-    const outcome=game.advance(b);
-    if(outcome) judge(outcome,b);
+    if(game.advance(b)) judge('Miss',b);
     if(b>=length) finish();
   } else b+=dt/beat;
-  specialName=stage.dance(b,mode!=='play',game.runner(b));
+  specialName=stage.dance(b,mode!=='play');
 }
 function render() { stage.render(); hud(); }
 if(manual) {
-  expose('fever',{get state(){return {mode,b,...game.stats,...game.runner(b)};},feet:stage.feet}, {step,render});
-  addEventListener('resize',()=>{ step(0); render(); });
+  expose('fever',{get state(){return {mode,b,...game.stats};},feet:stage.feet}, {step,render});
   step(0); render();
 }
 startLoop({manual,post:stage.post,step,render});
