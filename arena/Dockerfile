@@ -2,6 +2,8 @@
 # Node, ws, the room and the rules it shares with the page. Built from the repository's root (docker-compose.yml),
 # so .dockerignore is the root's.
 FROM node:24-bookworm-slim
+# The Node base lags Debian security fixes (util-linux CVE-2026-53613 on 2026-12-13): upgrade everything.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production
 
