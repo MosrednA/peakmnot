@@ -32,6 +32,18 @@
       "port": 5302
     },
     {
+      "name": "change",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-c", "import sys; sys.path.insert(0, 'tools'); import dev_server as d; d.DevServer(('127.0.0.1', 5304), d.DevHandler).serve_forever()"],
+      "port": 5304
+    },
+    {
+      "name": "change-scores",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-X", "utf8", "-c", "import os, runpy, sys; os.environ.setdefault('DATA_DIR', 'data/change'); sys.argv = ['peak_scores.py', '--port', '5305']; runpy.run_path('server/peak_scores.py', run_name='__main__')"],
+      "port": 5305
+    },
+    {
       "name": "emoji",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-c", "import sys; sys.path.insert(0, 'tools'); import dev_server as d; d.DevServer(('127.0.0.1', 5296), d.DevHandler).serve_forever()"],

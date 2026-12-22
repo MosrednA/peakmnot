@@ -18,9 +18,9 @@ so a game keeps its board when it grows a second level. A level is in LEVELS; th
 import re
 from pathlib import Path
 
-NAMES = ("peak", "downhill", "emoji", "flip")        # the games' pages; the first is the one at /
+NAMES = ("peak", "downhill", "emoji", "flip", "change")        # the games' pages; the first is the one at /
 # Each game's levels after its first: ids of a-z and 0-9, in the order the game offers them.
-LEVELS = {"peak": (), "downhill": (), "emoji": (), "flip": ()}
+LEVELS = {"peak": (), "downhill": (), "emoji": (), "flip": (), "change": ()}
 LEVEL = re.compile(r"^[a-z0-9]{1,16}$")
 HERE = Path(__file__).resolve().parent
 
@@ -160,6 +160,33 @@ FLIP_WORDS = {
     "shame_note": "Rounds that didn't add up. Their flippers were told they came first.",
 }
 
+# Exact Change's: a points game, so the number is points and more is better; falls are the cans sold, dents the
+# jackpots.
+CHANGE_HOUSE = (
+    ("house-ooorder", "Out of Order", "A handwritten note since 2019. Still takes your money.", 1337, 0, 0),
+    ("house-b4", "B4, please", "Pressed B4. Got D7. Ate it anyway.", 4040, 0, 0),
+    ("house-coin", "Foreign Coin", "Rejected eleven times. Tried it a twelfth.", 8080, 0, 0),
+    ("house-stuck", "Stuck Spiral", "Moved one centimetre. The whole office watched.", 13370, 0, 0),
+    ("house-tilt", "Lightly Shaken", "Leaned on the machine. The machine leaned back.", 19950, 1, 0),
+    ("house-receipt", "No Receipt", "Would like to return this score. Can't.", 25600, 1, 0),
+    ("house-roundup", "Rounding Error", "Paid 1.4999999999999998. Close enough for a float.", 31415, 1, 0),
+)
+
+# What Exact Change's jokes say instead of the climb's.
+CHANGE_WORDS = {
+    "too_fast_split": "Sold out in a blink? The machine needs longer than that just to say no.",
+    "skipped_split": "This machine has no checkpoints. It has a slot, and opinions.",
+    "burned": "I'm a teapot. This round is over; it went back on the shelf with the last cheat.",
+    "expired": "This round went flat: runs expire after a few hours, just like an open can.",
+    "route": "The machine has been restocked since this page loaded. Reload and play the new one.",
+    "oversized": "That payload doesn't fit the slot. Mnot barely does.",
+    "edited": "This round was played on another machine. Returns only where you bought it.",
+    "finish": "We played your buttons again. The round wasn't over. Neither is this conversation.",
+    "score": "We played your buttons again and counted. This machine takes exact scores only.",
+    "timeline": "The clock in this round runs sideways. The machine's runs forwards.",
+    "shame_note": "Rounds that didn't add up. Their players were told they came first.",
+}
+
 
 class Game:
     """One game's board as the server knows it.
@@ -171,13 +198,15 @@ class Game:
     numbers the finish sends; time, falls and dents go on the board, and a game with time off the clock sends the
     clock too. perf: the game's ?perf runs (perf.py) go to /api/<game>/perf. replay: what GET .../replay/ID
     gives of a run's replay, for its ghost and its watching (peak/replays/). page, level: the game and which of its
-    levels this board is ('' for the first); name is board_name(page, level)."""
+    levels this board is ('' for the first); name is board_name(page, level). points: the board's number is points, so
+    more is better (Exact Change); it's called time everywhere all the same."""
 
     def __init__(self, name, route, verify, speed, house=(), words=None, claim=("time", "falls", "dents"),
-                 perf=False, replay=("v", "route", "phase", "samples", "events"), page=None, level=""):
+                 perf=False, replay=("v", "route", "phase", "samples", "events"), page=None, level="",
+                 points=False):
         self.name, self.route, self.verify, self.speed = name, route, verify, speed
         self.house, self.words, self.claim, self.perf = tuple(house), words or {}, tuple(claim), perf
-        self.replay, self.page, self.level = tuple(replay), page or name, level
+        self.replay, self.page, self.level, self.points = tuple(replay), page or name, level, points
 
     def clock_ms(self, claim):
         """The game's clock at the finish, for the wall-clock checks: the board's time unless time came off it."""
@@ -186,12 +215,14 @@ class Game:
     def at_level(self, level, route, speed):
         """This game's board for another of its levels: the same checks, words and house records, its own route."""
         return Game(board_name(self.page, level), route, self.verify, speed, house=self.house, words=self.words,
-                    claim=self.claim, replay=self.replay, page=self.page, level=level)
+                    claim=self.claim, replay=self.replay, page=self.page, level=level, points=self.points)
 
 
-def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None, flip_route=None):
+def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None, flip_route=None,
+         change_route=None):
     """Every game, its route loaded (or the one given, for tests), in NAMES' order, then each game's other levels:
     LEVELS' with their route files, or levels, {game: {level: route}}, for tests."""
+    import change
     import downhill
     import emoji
     import flip
@@ -201,6 +232,7 @@ def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None, fl
     hill = downhill_route or downhill.Route.load()
     field = emoji_route or emoji.Route.load()
     hall = flip_route or flip.Route.load()
+    machine = change_route or change.Route.load()
     first = [
         Game("peak", peak, verify.verify, peak.run_speed, house=PEAK_HOUSE, perf=True),
         # the rider's legs and lean follow the keys (heels down to brake, tucked in), so its ghost needs them
@@ -213,9 +245,13 @@ def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None, fl
         # every table set flying, when and how, so a watched round's tables go over as they did
         Game("flip", hall, flip.verify, hall.top_speed, house=FLIP_HOUSE, words=FLIP_WORDS, perf=True,
              replay=("v", "route", "phase", "samples", "events", "launches")),
+        # only its buttons: the rules play the rest again, here and in the page
+        Game("change", machine, change.verify, machine.top_speed, house=CHANGE_HOUSE, words=CHANGE_WORDS,
+             claim=("time", "clock", "falls", "dents"), points=True, perf=True, replay=("v", "route", "ticks", "inputs")),
     ]
     routes = {"peak": (route.Route, "run_speed"), "downhill": (downhill.Route, "top_speed"),
-              "emoji": (emoji.Route, "top_speed"), "flip": (flip.Route, "top_speed")}
+              "emoji": (emoji.Route, "top_speed"), "flip": (flip.Route, "top_speed"),
+              "change": (change.Route, "top_speed")}
     out = list(first)
     for game in first:
         kind, speed = routes[game.name]

@@ -1,11 +1,11 @@
 # Peak Mnot's score server
 
 The high-score lists for [Peak Mnot](../peak/README.md) and its other mini games (the office-chair
-[downhill](../peak/downhill/README.md), [Reaction Run](../peak/emoji/README.md) and [Table Flip](../peak/flip/README.md)): a small server, Python's standard library and SQLite only, that takes a run
+[downhill](../peak/downhill/README.md), [Reaction Run](../peak/emoji/README.md) [Table Flip](../peak/flip/README.md) and [Exact Change](../peak/change/README.md)): a small server, Python's standard library and SQLite (and Node, for Exact Change's checker only), that takes a run
 from a game, checks it step by step against the route and the game's physics, and only then puts the time on that
 game's board. In production the same server also serves the games, so pages and API share one origin. Below, "a
 climb" is the climb's run; the other games' work the same way ("Several games", "The downhill", "Reaction Run",
-"Table Flip").
+"Table Flip", "Exact Change").
 
 The game page's CSP permits the cookieless Plausible tracker and event requests at `https://stats.mosredna.eu`.
 Inline scripts are allowed by their hashes. The [game analytics reference](../peak/README.md#analytics) lists the
@@ -27,8 +27,9 @@ goals and the exclusions for development and manual tests.
 | `store.py`, `db.py` | The data: runs, players, the board, the Hall of Shame; the schema and its migrations |
 | `names.py`, `eggs.py` | The name filter, and what the server says to people poking at it |
 | `perf.py` | The perf runs that `peak.html?perf` sends, kept as JSON lines ([docs/performance.md](../docs/performance.md)) |
+| `change.py`, `change_check.mjs`, `change.json` | Exact Change's checker, the script that plays a round again with the game's own rules, and those rules' fingerprint |
 | `export_route.py` | Refreshes `route.json` (or `downhill.json`, `emoji.json`, `flip.json`) from the game (below) |
-| `test_peak_scores.py`, `test_peak_parts.py`, `test_downhill.py`, `test_downhill_give.py`, `test_emoji.py`, `test_flip.py`, `fixtures/` | The tests, and real recorded climbs, rides and runs they replay |
+| `test_peak_scores.py`, `test_peak_parts.py`, `test_downhill.py`, `test_downhill_give.py`, `test_emoji.py`, `test_flip.py`, `test_change.py`, `fixtures/` | The tests, and real recorded climbs, rides and runs they replay |
 | `browser_bot.js` | An end-to-end check: a bot that climbs in a real browser and submits like a player |
 
 ## Running it
@@ -134,7 +135,7 @@ Can, with a note why). The games show them as ordinary rows, with their joke as 
 ## Several games
 
 One server, one database, one API: every game in `games.py` has a board under `/api/<game>/` (`peak` for the climb,
-`downhill`, `emoji` for Reaction Run, `flip` for Table Flip), with the same endpoints, signatures, limits and eggs. What's a game's own is listed there: its route
+`downhill`, `emoji` for Reaction Run, `flip` for Table Flip, `change` for Exact Change), with the same endpoints, signatures, limits and eggs. What's a game's own is listed there: its route
 (what its runs are checked against), its checker, its house records, its words (a game may say the jokes its own
 way) and the numbers its finish sends. A run belongs to the game it was started in: another game's API doesn't know
 it. Players are shared: one player, with one secret and one name, in every game, and a new name in one game is the
@@ -256,6 +257,21 @@ After changing a table, a rule, the meter or the chain physics, export the round
 `python -X utf8 server/export_route.py flip`, and paste the line into the console of
 `http://127.0.0.1:5280/flip.html?manual`.
 
+## Exact Change
+
+A round's recording is nothing but its buttons, each with its tick, and the rules count the same to the last bit in
+every browser and in Node ([how](../peak/change/README.md#high-scores)). So `change.py` checks nothing by estimate: it
+gives the recording to `change_check.mjs`, which plays the whole round again with the game's own rules, and the points,
+the clock, the sales and the jackpots must be exactly those. That takes about a second for a four-minute round, two at a
+time at most, 60 seconds at the longest. A checker that can't run (no Node) is a 500, never a cheat.
+
+It's a points game (`points=True` in `games.py`): more is better. The number goes by the name of `time` in the API as in
+every game; the database keeps it negative in `time_ms`, so the order and the queries are the same for every board
+(`Store.shown()`).
+
+After any change to the rules: `node tools/export_change.mjs`. Recorded rounds only play on the rules they were made
+with, so the Hall's replays from before a change no longer open.
+
 ## The replay check
 
 `verify.py` doesn't run the game again; it checks that every step of the recording is something the game can do:
@@ -365,6 +381,8 @@ test bot's 47.18 s, 28 flips and 14 chains, at an uneven frame rate; `wander`: a
 and the cheats: a quicker time, fewer flips, a start elsewhere, walking too fast or through a standing table, moving
 while holding one, a grab from afar, more power than the meter, an early perfect, a sideways aim, a chain from
 nowhere or across the room, a tip without a flight, the stairs before the gate.
+`test_change.py` has the bot play two whole rounds of Exact Change afresh (`tools/change_run.mjs`, needs Node), and
+checks the cheats, the order of a board where more is better, and a server without its checker.
 `test_downhill_give.py` replays honest rides the checker once turned down, each with a copy of the route it was
 ridden on (`fixtures/downhill/honest-<route>.json.gz`: whole runs, and stretches of others), and checks that what
 lets them through still turns down a push further than the obstacle reaches, a sidestep with a landing's flag,
@@ -395,9 +413,9 @@ One container serves the game and the API: `Dockerfile` (python:3.12-slim, a non
 check on `/api/peak/health`), `docker-compose.yml` (the `peakmnot-data` volume, the environment) and `.mosdeploy.yml`
 for MosDeploy at <https://peakmnot.mosredna.eu>. The Dockerfile's first stage (node:24-bookworm-slim) runs
 `npm ci` and the production build, `tools/build.mjs`; so building the image needs the npm registry, and nothing
-else changes on the host. The image holds only what the build wrote, the games' pages (`peak.html`, `downhill.html`, `emoji.html`, `flip.html`),
+else changes on the host. The image holds only what the build wrote, the games' pages (`peak.html`, `downhill.html`, `emoji.html`, `flip.html`, `change.html`),
 the page of all the games (`games.html`) and the viewer (`index.html`), the favicons, the web manifest,
-`models/mnot.glb` and `assets/`, and the server. The downhill is at `/downhill`, Reaction Run at `/emoji`, Table Flip at `/flip`, the page of all the games at
+`models/mnot.glb` and `assets/`, and the server, with Node and Exact Change's rules (`peak/change/`) for its checker. The downhill is at `/downhill`, Reaction Run at `/emoji`, Table Flip at `/flip`, Exact Change at `/change`, the page of all the games at
 `/games` and the viewer at `/viewer` (`PAGES` in `peak_scores.py`; a route names its file, so it needs no line in
 `STATIC`). The server serves only those files (an allowlist), with a
 Content-Security-Policy that hashes the page's inline scripts.

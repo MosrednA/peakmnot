@@ -22,6 +22,7 @@ export const WORDS = {
   carrying: 'Carrying your can up to the board…', fetching: 'Fetching the fastest cans…',
   made: n => `${plural(n, 'can')} made it to the top`, nobody: 'Nobody has made it yet. Be the first can!',
   offline: 'The board is out of reach just now. Your climb still counts, in our hearts.',
+  value: clockMs, higher: false,   // how the board's number reads, and whether more of it is better (points)
   replays: true,                   // the Hall of Fame's ghost and replay buttons (peak/replays/)
   leave: 'Leave this climb? Your current run will be lost.',
 };
@@ -109,7 +110,7 @@ export class Leaderboard {
     this.result = { time, falls, dents };
     const w = this.words;
     this.titleEl.textContent = w.title;
-    this.timeEl.textContent = clockMs(time);
+    this.timeEl.textContent = w.value(time);
     this.statsEl.replaceChildren(el('span', 'sc-falls', plural(falls, w.fall)), el('span', 'sc-dents', plural(dents, w.dent)));
     this.status(w.checking);
     this.form.hidden = true;
@@ -127,9 +128,9 @@ export class Leaderboard {
 
   // The server's verdict on the climb: where it would rank, and the player's best so far.
   verdict({ rank, total, best }) {
-    const t = this.result?.time ?? 0;
+    const t = this.result?.time ?? 0, { value, higher } = this.words;
     let line = `Rank #${rank} of ${Math.max(total, rank)}`;
-    if (best && best.time <= t) line += ` · your best is still ${clockMs(best.time)}`;
+    if (best && (higher ? best.time >= t : best.time <= t)) line += ` · your best is still ${value(best.time)}`;
     else if (best) line += ' · a new personal best!';
     this.status(line, 'good');
     this.form.hidden = false;
@@ -156,7 +157,7 @@ export class Leaderboard {
     const j = answer.json;
     this.form.hidden = true;
     this.input.blur();
-    this.status(j.improved ? `On the board as ${j.name}: #${j.rank}!` : `Still on the board as ${j.name}: #${j.rank}, with ${clockMs(j.best.time)}`, 'good');
+    this.status(j.improved ? `On the board as ${j.name}: #${j.rank}!` : `Still on the board as ${j.name}: #${j.rank}, with ${this.words.value(j.best.time)}`, 'good');
     if (j.nameNote) this.noteEl.textContent = j.nameNote;
     this.list(j.board);
   }
@@ -197,7 +198,7 @@ export class Leaderboard {
     const row = (entry) => {
       const li = el('li', entry.me ? 'me' : entry.house ? 'house' : '');
       li.append(el('span', 'sc-rank', String(entry.rank)), el('span', 'sc-name', entry.name),
-        el('span', 'sc-t', clockMs(entry.time)), el('span', 'sc-f', String(entry.falls)));
+        el('span', 'sc-t', w.value(entry.time)), el('span', 'sc-f', String(entry.falls)));
       li.title = `${plural(entry.falls, w.fall)}, ${plural(entry.dents, w.dent)}`;
       if (entry.house) li.title = `House record: ${entry.quip ?? 'it came with the mountain'} (${li.title})`;
       const replayId = typeof entry.replayId === 'string' ? entry.replayId.trim() : '';

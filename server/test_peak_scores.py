@@ -228,10 +228,11 @@ class TheClimb(ScoreTest):
             rows = again.db.all("SELECT s.game, COUNT(*) AS n FROM scores s JOIN players p ON p.id = s.player_id "
                                 "WHERE p.house = 1 GROUP BY s.game ORDER BY s.game")
             self.assertEqual({r["game"]: r["n"] for r in rows}, {"peak": HOUSE, "downhill": len(games.DOWNHILL_HOUSE),
-                                                         "emoji": len(games.EMOJI_HOUSE), "flip": len(games.FLIP_HOUSE)})
+                                                         "emoji": len(games.EMOJI_HOUSE), "flip": len(games.FLIP_HOUSE),
+                                                         "change": len(games.CHANGE_HOUSE)})
             self.assertEqual(again.db.one("SELECT COUNT(*) FROM players WHERE house = 1")[0],
                              HOUSE + len(games.DOWNHILL_HOUSE) + len(games.EMOJI_HOUSE)
-                             + len(games.FLIP_HOUSE))
+                             + len(games.FLIP_HOUSE) + len(games.CHANGE_HOUSE))
         finally:
             again.db.close()
 

@@ -25,7 +25,8 @@ with a **Copy** button. If sending fails, the table stays up so the run can be p
 The game doesn't start: no title, no scores, no stats, and the pixel ratio stays at its first step, as with
 `?manual`. The probe is the kit's ([`peak/kit/perf.js`](../peak/kit/perf.js)); each game gives it its spots, what's in
 its scene and the card's words: the climb's [`peak/dev/perf.js`](../peak/dev/perf.js), the downhill's
-[`peak/downhill/perf.js`](../peak/downhill/perf.js), Reaction Run's [`peak/emoji/perf.js`](../peak/emoji/perf.js).
+[`peak/downhill/perf.js`](../peak/downhill/perf.js), Reaction Run's [`peak/emoji/perf.js`](../peak/emoji/perf.js),
+Exact Change's [`peak/change/perf.js`](../peak/change/perf.js).
 `main.js` only loads it for `?perf`. `?manual&perf` (what the headless run below uses) sends nothing. On the dev
 server, `?perf=thanks` shows the card straight away with made-up numbers, for working on it, and `&fps=30` shows
 what a slower computer is told.

@@ -1,5 +1,5 @@
-# Peak Mnot in one small container: the games, built, and the score server (Python's standard library only) on one
-# port. See server/README.md, "Production".
+# Peak Mnot in one small container: the games, built, and the score server (Python's standard library, and
+# Node to play Exact Change's rounds again) on one port. See server/README.md, "Production".
 
 # The games' code bundled and named by its content (tools/build.mjs, README.md "Run it yourself"), into /src/dist
 FROM node:24-bookworm-slim AS build
@@ -26,6 +26,11 @@ WORKDIR /app
 # its code, styles and sounds in assets/; .dockerignore keeps the tests, fixtures, the bot and the masters out.
 COPY --from=build /src/dist/ ./
 COPY server/ ./server/
+# Exact Change's rules and what runs them for its checker (server/change.py)
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY peak/change/maths.js peak/change/table.js peak/change/physics.js peak/change/bonus.js peak/change/round.js \
+     peak/change/record.js peak/change/replay.js peak/change/routedata.js ./peak/change/
+RUN echo '{ "type": "module" }' > peak/change/package.json && node --version
 
 USER mnot
 EXPOSE 8080

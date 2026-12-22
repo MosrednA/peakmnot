@@ -85,7 +85,7 @@ class Board:
     """A game's side of the API: the game (games.py), its share of the store, and the least time of each stretch."""
 
     def __init__(self, game, store):
-        self.game, self.route, self.store = game, game.route, store.for_game(game.name)
+        self.game, self.route, self.store = game, game.route, store.for_game(game.name, game.points)
         self.segments = game.route.segments()
 
 

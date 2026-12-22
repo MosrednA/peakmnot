@@ -8,6 +8,8 @@ The board: one entry per player, their best climb. Faster time wins; on the same
 falls; then whoever got there first. Dents are shown, not ranked: they pop out at every checkpoint anyway. The house
 records (games.py, put in by house()) are players too, marked house: nobody can claim, improve or take the name
 of one, in any game.
+In a points game (games.py) more is better: its number is kept negative in time_ms, so the same order and the same
+queries hold for every game, and it's points again in everything that goes out (shown()).
 A showcased climb (migration 3) is the other way round: its replay plays by link, but it's never on the board.
 """
 import gzip
@@ -45,17 +47,22 @@ def body_hash(raw):
 
 
 class Store:
-    def __init__(self, db, keys, clock=time.time, game="peak"):
+    def __init__(self, db, keys, clock=time.time, game="peak", points=False):
         """keys: the server's secret keys, newest first (an older one only checks player secrets during a
-        rotation; see README). game: whose runs and board these are (games.py)."""
+        rotation; see README). game: whose runs and board these are, points: whether more is better
+        (games.py)."""
         self.db = db
         self.keys = [k if isinstance(k, bytes) else k.encode() for k in keys]
         self.clock = clock
-        self.game = game
+        self.game, self.points = game, points
 
-    def for_game(self, game):
+    def for_game(self, game, points=False):
         """The same database and keys, for another game's runs and board."""
-        return Store(self.db, self.keys, self.clock, game)
+        return Store(self.db, self.keys, self.clock, game, points)
+
+    def shown(self, value):
+        """A board's number as it's kept (time_ms), made the number that's shown, and the other way round."""
+        return -value if self.points else value
 
     def mac(self, purpose, value, key=None):
         return hmac.new(key or self.keys[0], f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
@@ -111,7 +118,7 @@ class Store:
         state = "verified" if verdict == "ok" else "shadow"
         with self.db.tx() as c:
             c.execute("UPDATE runs SET state = ?, time_ms = ?, falls = ?, dents = ?, verdict = ?, finished = ? "
-                      "WHERE id = ?", (state, claim["time"], claim["falls"], claim["dents"], verdict, now, run["id"]))
+                      "WHERE id = ?", (state, self.shown(claim["time"]), claim["falls"], claim["dents"], verdict, now, run["id"]))
             c.execute("INSERT OR REPLACE INTO replays (run_id, data, verdict, details, created) VALUES (?, ?, ?, ?, ?)",
                       (run["id"], replay_gz, verdict, details, now))
             return self.reply(c, run["id"], raw, 200, response)
@@ -152,12 +159,12 @@ class Store:
                 c.execute("INSERT INTO scores (game, player_id, time_ms, falls, dents, run_id, achieved) "
                           "VALUES (?, ?, ?, ?, ?, 'house', 0) ON CONFLICT (game, player_id) DO UPDATE SET "
                           "time_ms = excluded.time_ms, falls = excluded.falls, dents = excluded.dents",
-                          (self.game, player_id, time_ms, falls, dents))
+                          (self.game, player_id, self.shown(time_ms), falls, dents))
 
     def best(self, player_id):
         row = self.db.one("SELECT time_ms, falls, dents, achieved FROM scores WHERE game = ? AND player_id = ?",
                           (self.game, player_id))
-        return row and {"time": row["time_ms"], "falls": row["falls"], "dents": row["dents"]}
+        return row and {"time": self.shown(row["time_ms"]), "falls": row["falls"], "dents": row["dents"]}
 
     # ------------------------------------------------------------------ the board
 
@@ -176,11 +183,11 @@ class Store:
         known = self.player(player_id) if player_id else None
         best = self.best(player_id) if known and not known["house"] else None
         others = self.total() - (1 if best else 0)
-        return {"rank": self.rank_of(time_ms, falls, self.clock(), exclude=player_id), "total": others + 1,
+        return {"rank": self.rank_of(self.shown(time_ms), falls, self.clock(), exclude=player_id), "total": others + 1,
                 "best": best}
 
     def entry(self, row, me):
-        entry = {"rank": row["rank"], "name": row["name"], "time": row["time_ms"], "falls": row["falls"],
+        entry = {"rank": row["rank"], "name": row["name"], "time": self.shown(row["time_ms"]), "falls": row["falls"],
                  "dents": row["dents"], "me": row["player_id"] == me, "replayId": row["replay_id"]}
         if row["house"]:
             entry.update(house=True, quip=row["quip"])
@@ -228,7 +235,7 @@ class Store:
                                  (self.game, mine["time_ms"], mine["time_ms"], mine["falls"], mine["time_ms"],
                                   mine["falls"], mine["achieved"], player_id)).fetchone()[0]
             response = {"player": player_id, "name": name, "rank": rank, "improved": improved,
-                        "best": {"time": mine["time_ms"], "falls": mine["falls"], "dents": mine["dents"]}}
+                        "best": {"time": self.shown(mine["time_ms"]), "falls": mine["falls"], "dents": mine["dents"]}}
             if new_secret:
                 response["secret"] = new_secret
             status, response = self.reply(c, run["id"], raw, 200, response)
@@ -247,7 +254,7 @@ class Store:
                       (run["id"], run["ip_hash"], fake, name, run["time_ms"], reason, now, self.game))
             c.execute("UPDATE runs SET state = 'claimed', claimed = ? WHERE id = ?", (now, run["id"]))
             response = {"player": fake, "secret": token(24), "name": name, "rank": 1, "improved": True,
-                        "best": {"time": run["time_ms"], "falls": run["falls"], "dents": run["dents"]}, **extra}
+                        "best": {"time": self.shown(run["time_ms"]), "falls": run["falls"], "dents": run["dents"]}, **extra}
             status, response = self.reply(c, run["id"], raw, 200, response)
         response["board"] = self.shadow_board(10, fake)
         return status, response
@@ -257,7 +264,7 @@ class Store:
         if not row:
             return None
         real = self.board(limit - 1)
-        top = {"rank": 1, "name": row["name"], "time": row["claimed_ms"], "falls": 0, "dents": 0,
+        top = {"rank": 1, "name": row["name"], "time": self.shown(row["claimed_ms"]), "falls": 0, "dents": 0,
                "me": True, "replayId": None}
         entries = [top] + [dict(e, rank=e["rank"] + 1) for e in real["entries"]]
         return {"entries": entries, "me": None, "total": real["total"] + 1}
@@ -265,7 +272,7 @@ class Store:
     def hall_of_shame(self, limit=20):
         rows = self.db.all("SELECT name, claimed_ms, reason, created FROM shame WHERE game = ? ORDER BY id DESC "
                            "LIMIT ?", (self.game, limit))
-        return [{"name": r["name"], "claimed": r["claimed_ms"], "reason": r["reason"],
+        return [{"name": r["name"], "claimed": self.shown(r["claimed_ms"]), "reason": r["reason"],
                  "when": time.strftime("%Y-%m-%d", time.gmtime(r["created"]))} for r in rows]
 
     # ------------------------------------------------------------------ housekeeping
@@ -285,7 +292,7 @@ class Store:
             c.execute("INSERT INTO replays (run_id, data, verdict, details, created) VALUES (?, ?, 'ok', NULL, ?)",
                       (run_id, replay_gz, now))
             c.execute("INSERT INTO showcase (run_id, name, time_ms, falls, dents, created, game) "
-                      "VALUES (?, ?, ?, ?, ?, ?, ?)", (run_id, name, claim["time"], claim["falls"], claim["dents"], now,
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)", (run_id, name, self.shown(claim["time"]), claim["falls"], claim["dents"], now,
                                                        self.game))
         return run_id
 
@@ -315,5 +322,5 @@ class Store:
             return None
         if not isinstance(replay, dict) or any(key not in replay for key in fields):
             return None
-        return {"id": run_id, "name": row["name"], "time": row["time_ms"], "falls": row["falls"],
+        return {"id": run_id, "name": row["name"], "time": self.shown(row["time_ms"]), "falls": row["falls"],
                 "dents": row["dents"], "replay": {key: replay[key] for key in fields}}

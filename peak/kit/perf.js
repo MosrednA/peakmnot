@@ -128,7 +128,7 @@ async function measure(game, { name, what, spots, things, frame: play, settle },
   const gl = r.getContext();
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = String(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-  const composer = post.composer, [ink, glow, grade] = composer.passes, shot = composer.readBuffer;
+  const composer = post.composer, [ink, glow] = composer.passes, { grade } = post, shot = composer.readBuffer;
   const sun = scene.children.find(o => o.isDirectionalLight);
 
   // Waits until the GPU has drawn `into` (null: the canvas). readPixels alone isn't enough on Apple's GPUs, which

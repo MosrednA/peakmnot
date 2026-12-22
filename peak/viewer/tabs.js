@@ -8,6 +8,7 @@ const GAMES = [
   { id: 'downhill', label: 'Downhill', load: () => import('../downhill/viewer.js') },
   { id: 'emoji', label: 'Reaction Run', load: () => import('../emoji/viewer.js') },
   { id: 'flip', label: 'Table Flip', load: () => import('../flip/viewer.js') },
+  { id: 'change', label: 'Exact Change', load: () => import('../change/viewer.js') },
 ];
 
 // mnot: the Mnot tab's { show(), hide() }

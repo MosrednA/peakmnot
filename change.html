@@ -1,0 +1,185 @@
+<!doctype html>
+<!-- Exact Change, a mini game (peak/change/README.md). The kit's (peak/kit/kit.css, peak/kit/README.md) and the title's
+     (peak/ui/title.css) ids and classes are what the modules look for, and the board's (peak/scores/scores.css,
+     peak/replays/replay.css). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Exact Change · Mnot Games</title>
+<!-- Privacy-friendly analytics by Plausible: views, and the goals of peak/change/analytics.js -->
+<script async src="https://stats.mosredna.eu/js/pa-2BZDJF6nKHv_ruimg75Ar.js"></script>
+<script>
+  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+  plausible.init({ autoCapturePageviews: location.hostname === 'peakmnot.mosredna.eu' && !new URLSearchParams(location.search).has('manual') });
+</script>
+<meta name="description" content="Mnot is the last can in a vending machine the size of a house, and it takes exact change only. Pinball with rails, a mezzanine, bonus levels and a machine that gives nothing back.">
+<!-- the link preview in Slack, Discord, WhatsApp and the rest: share-change.jpg is Mnot on the table, 1200 x 630 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Peak Mnot">
+<meta property="og:title" content="Exact Change">
+<meta property="og:description" content="Mnot is the last can in a vending machine the size of a house, and it takes exact change only. Pinball with rails, a mezzanine, bonus levels and a machine that gives nothing back.">
+<meta property="og:url" content="https://peakmnot.mosredna.eu/change">
+<meta property="og:image" content="https://peakmnot.mosredna.eu/share-change.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mnot, a red soda can with big glasses, waving on a neon-lit pinball table full of rails inside a vending machine, under the Exact Change logo">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="peak/scores/scores.css">
+<link rel="stylesheet" href="peak/ui/title.css">
+<link rel="stylesheet" href="peak/ui/preload.css">
+<link rel="stylesheet" href="peak/replays/replay.css">
+<link rel="preload" href="models/mnot.glb" as="fetch" crossorigin>
+<link rel="stylesheet" href="peak/kit/kit.css">
+<link rel="stylesheet" href="peak/kit/pad.css">
+<style>
+  /* The HUD is the kit's (peak/kit/kit.css); these are the game's own parts. */
+  .ec-tag { margin: 0.1em 0 0; padding: 2px 12px; border-style: dashed; border-radius: 9px; font-size: 15px;
+    font-weight: 600; transform: rotate(-2deg); }
+  .ec-tag b { color: var(--red); }
+  .ts-logo { font-size: clamp(44px, 9vw, 104px); flex-wrap: wrap; justify-content: center; gap: 0 0.3em; }
+  body { background: #1b1a45; }
+  #title { min-width: 150px; }
+  #title b { font-size: 14px; }
+  #stats { gap: 9px; }
+  #score { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #cans { color: var(--red); letter-spacing: 1px; font-size: 15px; }
+  #best-line { color: var(--muted); font-size: 12px; font-weight: 600; }
+  #price { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 4px 18px 6px; text-align: center;
+    font-weight: 600; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  #price b { display: block; font-size: 30px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #price.open { background: #13b88d; color: #eafff7; } #price.open b { color: #fff; }
+  #price.hurry { animation: ec-hurry 0.4s infinite alternate; }
+  @keyframes ec-hurry { to { background: var(--red); transform: translateX(-50%) scale(1.07); } }
+  #price.bump { animation: ec-bump 0.3s; }
+  @keyframes ec-bump { 40% { transform: translateX(-50%) scale(1.22) rotate(-2deg); } }
+  #side { position: absolute; left: 16px; top: 116px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  #mult { font-size: 34px; font-weight: 700; color: #ffd23d; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill;
+    transform: rotate(-6deg); transition: opacity 0.2s, scale 0.2s; }
+  #mult.off { opacity: 0; scale: 0.4; }
+  #caffeine { width: 126px; height: 13px; border: 2.5px solid var(--ink); border-radius: 9px; background: #12143a; overflow: hidden; }
+  #caffeine i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffb52e, #ff4f8b); }
+  #caffeine.rush i { background: linear-gradient(90deg, #ff4f8b, #ffb52e, #22e0b8, #4aa8f0, #c08bff, #ff4f8b); background-size: 200%; animation: ec-run 0.5s linear infinite; }
+  @keyframes ec-run { to { background-position: 200% 0; } }
+  #side small { font-weight: 600; font-size: 11.5px; color: #fff; text-shadow: 0 1px 3px #000a; margin: -4px 0 0 3px; }
+  #help { transition: opacity 0.6s; } #help.known { opacity: 0; }
+  #toast { top: 23%; }
+  #toast b { font-size: clamp(38px, 7vw, 76px); }
+  #toast.low { top: 66%; }
+  #toast.wow b { background: linear-gradient(90deg, #ff4f8b, #ffb52e, #7dffd4, #4aa8f0, #c08bff, #ff4f8b); background-size: 200%; color: transparent;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0; text-shadow: none; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 4px 0 var(--ink)) drop-shadow(0 0 22px #ff4f8baa); }
+  #toast.show.wow b { animation: pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both, ec-run 0.9s linear infinite; }
+  #finish { cursor: pointer; pointer-events: auto; bottom: max(24px, env(safe-area-inset-bottom)); width: min(470px, calc(100% - 32px)); }
+  #sales { font-weight: 600; } #record { margin-bottom: 8px; font-weight: 600; color: var(--muted); }
+  #hud.partying :is(#title, #price, #side, #help, #shake) { visibility: hidden; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+  #veil { position: absolute; inset: 0; opacity: 0; }
+  #shake { display: none; position: absolute; right: 14px; top: 100px; pointer-events: auto; touch-action: none;
+    padding: 10px 16px; font: 700 15px Fredoka, sans-serif; color: var(--ink); }
+  /* the board: a dot for the sales, where the climb has an arrow for the falls */
+  .sc-stats .sc-falls::before { content: "● "; color: var(--red); } .sc-stats .sc-dents::before { content: "★ "; }
+  .sc-f { color: var(--red); } .sc-f::before { content: "●"; font-size: 9px; vertical-align: 1px; }
+  body:has(.sc-panel.open[data-view="result"]) #finish { visibility: hidden; }
+  /* watching a round (replay.css hides the climb's HUD): the machine keeps its own, clear of the controls */
+  body.replay-watch :is(#title, #sound) { display: block !important; } body.replay-watch #toast { display: flex !important; }
+  body.replay-watch #price { top: 96px; } body.replay-watch #finish { bottom: calc(118px + env(safe-area-inset-bottom)); }
+  body.replay-watch :is(#shake, #again-line, #best-line) { display: none !important; }
+  @media (hover: none) and (pointer: coarse) { #shake { display: block; } #help { display: none; } }
+  @media (max-width: 560px) { #title b { display: none; } #title { min-width: 0; } #score { font-size: 20px; } #price { top: 74px; } #side { top: 84px; } #caffeine { width: 92px; } .ec-tag { font-size: 13px; } #toast small { max-width: 78vw; text-align: center; } }
+  /* a small screen: watching, the machine's cards go under the controls; racing, the score card names the rival already */
+  @media (max-width: 560px) {
+    body.replay-watch #title { top: 62px; } body.replay-watch #side { top: 118px; }
+    body.replay-watch #price { top: 62px; left: auto; right: 14px; transform: none; } body.replay-watch #price.bump { animation: none; }
+    body.replay-race:not(.title-up) .replay-ready .replay-top { top: 154px; left: auto; right: 14px; transform: none; }
+    body.replay-race:not(.title-up) .replay-ready :is(.replay-top > :not(:last-child), .replay-status) { display: none; }
+  }
+</style>
+</head>
+<body class="preloading">
+<div id="preload" role="status" aria-label="Loading">
+  <div class="pl-can"><i></i><i></i></div>
+  <div class="pl-shadow"></div>
+  <div class="pl-name">Exact Change</div>
+  <div class="pl-bar card"><i></i></div>
+</div>
+<div id="hud">
+  <div id="title" class="card"><b>Exact Change</b>
+    <div id="stats"><span id="score">0</span><span id="cans"></span></div>
+    <div id="best-line">best <span id="best">0</span></div>
+  </div>
+  <div id="price" class="card"><b></b><span></span></div>
+  <div id="side"><div id="caffeine"><i></i></div><small id="caffeine-label">Caffeine</small><div id="mult" class="off">×2</div></div>
+  <div id="flash"></div>
+  <div id="veil"></div>
+  <button id="sound" class="card" aria-pressed="true">Sound</button>
+  <div id="scores-hud"></div>
+  <button id="shake" class="card" type="button">Shake</button>
+  <div id="toast"><b></b><small class="card"></small></div>
+  <div id="help"><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> flippers · <kbd>Space</kbd> hold to launch, press to shake · <kbd>R</kbd> again</div>
+  <div id="title-screen" hidden>
+    <div class="ts-top">
+      <h1 class="ts-logo">Exact Change</h1>
+      <div class="ec-tag card">The last can in the machine. <b>It wants out.</b></div>
+    </div>
+    <div class="ts-howto card" id="title-howto" hidden>
+      <h2>How to play</h2>
+      <dl>
+        <dt><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>the flippers</dd>
+        <dt><kbd>Space</kbd></dt><dd>hold and let go to launch; in play, shake the machine</dd>
+        <dt><kbd>R</kbd></dt><dd>start again</dd>
+        <dt>touch</dt><dd>hold to launch, then left and right half for the flippers</dd>
+      </dl>
+      <p>Hit coins to pay the exact price. Then the hole in the middle is the way out: drop through it to be sold and
+        play a bonus level, or stay for tips. Drop out unpaid and it costs a try.</p>
+      <p>Rails in a row make combos. M-N-O-T is a multipack. Let go of the spiral in the purple for the shortcut.</p>
+    </div>
+    <div class="ts-bottom">
+      <div class="ts-menu">
+        <button type="button" class="card ts-start" id="title-start">Start</button>
+        <button type="button" class="card" id="hall-of-fame">Hall of Fame</button>
+        <button type="button" class="card" id="title-help" aria-expanded="false" aria-controls="title-howto">How to play</button>
+        <button type="button" class="card" id="title-sound" aria-pressed="true">Sound on</button>
+      </div>
+      <p class="ts-press"><span class="key">Press any key to start</span><span class="tap">Tap anywhere to start</span></p>
+      <p class="ts-tip card" id="title-tip" aria-live="polite"></p>
+    </div>
+  </div>
+  <div id="finish" class="card panel" hidden>
+    <h1>Sold out</h1>
+    <div class="time">0</div>
+    <div class="verdict"></div>
+    <div id="sales"></div>
+    <div id="record"></div>
+    <div id="again-line"><kbd class="key-only">Enter</kbd><i class="pg pg-a pad-only"></i> or tap: again</div>
+  </div>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+<script type="module" src="peak/change/main.js"></script>
+<script>
+// The local development server disables caching and watches code, models and sound assets.
+if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && !location.search.includes('manual')) {
+  let version;
+  async function checkUpdates() {
+    try {
+      const response = await fetch('/__dev_version', { cache: 'no-store' });
+      if (!response.ok) return;
+      const update = await response.json();
+      if (version !== undefined && update.version !== version) location.reload();
+      version = update.version;
+    } catch { /* The game stays playable while the development server restarts. */ }
+  }
+  checkUpdates();
+  setInterval(checkUpdates, 750);
+}
+</script>
+</body>
+</html>

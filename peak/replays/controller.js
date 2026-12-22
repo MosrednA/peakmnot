@@ -12,6 +12,7 @@ export const WORDS = {
   racing: 'Racing the ghost.',
   finished: clock => `Summit reached · ${clock}`,
   leave: 'Leave this climb? Your current run will be lost.',
+  result: ms => clockMs(ms),       // the board's number: a time, or a points game's points
 };
 
 const node = (tag, className = '', text = '') => {
@@ -156,7 +157,7 @@ export class ReplayController {
       this.duration = Math.max(0, Number(this.actor.duration) || 0);
       this.ready = true;
       if (this.mode === 'replay') this.snapCamera();
-      this.chip.textContent = `${this.mode === 'ghost' ? 'Ghost' : 'Replay'}: ${this.name} · ${clockMs(this.recordedTime)}`;
+      this.chip.textContent = `${this.mode === 'ghost' ? 'Ghost' : 'Replay'}: ${this.name} · ${this.words.result(this.recordedTime)}`;
       this.status.textContent = this.mode === 'ghost' ? this.words.ready : 'Playing · 1×';
       this.el.classList.add('replay-ready');
       if (this.mode === 'replay') {

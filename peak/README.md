@@ -116,13 +116,15 @@ lists them and `?level=` picks one. Each level after the first has its own board
 ## Analytics
 
 Every mini game uses cookieless Plausible at `stats.mosredna.eu`, all on one site, `peakmnot.mosredna.eu`. The
-tracker in each page's head (`peak.html`, `downhill.html`, `emoji.html`, `arena.html`, `flip.html`, `games.html`) counts
-pageviews, so **Top pages** splits them by game: `/`, `/downhill`, `/emoji`, `/arena`, `/flip`, `/games`. Each game's goals
+tracker in each page's head (`peak.html`, `downhill.html`, `emoji.html`, `arena.html`, `flip.html`, `change.html`,
+`games.html`) counts
+pageviews, so **Top pages** splits them by game: `/`, `/downhill`, `/emoji`, `/arena`, `/flip`, `/change`, `/games`. Each game's goals
 carry its name in front, so they stay together in **Goal conversions** however many games there are: the climb's
 show as `Climb: …`, the downhill's are `Downhill: …` ([peak/downhill/README.md](downhill/README.md#analytics)),
 Reaction Run's `Reaction Run: …` ([peak/emoji/README.md](emoji/README.md#high-scores-replays-and-stats)), the
 arena's `Arena: …` ([peak/arena/README.md](arena/README.md#stats)), Table Flip's `Table Flip: …`
-([peak/flip/README.md](flip/README.md#high-scores-replays-and-stats)). A new game sends its goals as
+([peak/flip/README.md](flip/README.md#high-scores-replays-and-stats)), Exact Change's `Exact Change: …`
+([peak/change/README.md](change/README.md#stats)). A new game sends its goals as
 `<Game>: <goal>` through the kit's `goals()` (`peak/kit/analytics.js`, which counts on the public site only), from
 the `mini-game` skill's template ("Stats").
 
@@ -143,7 +145,7 @@ their display name.
 
 The page of all the games (`/games`) counts which game a visitor goes to play: `peak/games/analytics.js` sends the
 `data-goal` of the link that was clicked (or middle-clicked), as `Games: Play Climb`, `Games: Play Downhill`,
-`Games: Play Reaction Run`, `Games: Play Table Flip` and `Games: Viewer`. A new game's card names its own, `data-goal="Play <Game>"`, and
+`Games: Play Reaction Run`, `Games: Play Table Flip`, `Games: Play Exact Change` and `Games: Viewer`. A new game's card names its own, `data-goal="Play <Game>"`, and
 gets its goal in Plausible. The goals are configured under
 [Settings → Goals](https://stats.mosredna.eu/peakmnot.mosredna.eu/settings/goals), with **Show in dashboard** enabled.
 Conversion counts appear after a matching event is received. When adding a goal, create the matching **Custom
@@ -158,7 +160,8 @@ are excluded. Missing or blocked analytics does not stop the game. The productio
 Plausible host in addition to its existing script and connection sources; inline scripts still require hashes.
 
 Run `node --test tools/check_analytics.mjs tools/check_downhill_analytics.mjs tools/check_games_analytics.mjs
-tools/check_emoji_analytics.mjs tools/check_arena_analytics.mjs tools/check_flip_analytics.mjs` for the event checks and
+tools/check_emoji_analytics.mjs tools/check_arena_analytics.mjs tools/check_flip_analytics.mjs
+tools/check_change_analytics.mjs` for the event checks and
 `python -m unittest discover server` for the production CSP check.
 
 ## Modules

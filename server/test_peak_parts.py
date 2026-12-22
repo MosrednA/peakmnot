@@ -108,7 +108,8 @@ class StaticFiles(unittest.TestCase):
         for path, kind in (("/favicon.png", "image/png"), ("/favicon.ico", "image/x-icon"),
                            ("/manifest.webmanifest", "application/manifest+json"), ("/share.jpg", "image/jpeg"),
                            ("/share-downhill.jpg", "image/jpeg"), ("/share-emoji.jpg", "image/jpeg"),
-                           ("/share-flip.jpg", "image/jpeg"), ("/share-games.jpg", "image/jpeg")):
+                           ("/share-flip.jpg", "image/jpeg"), ("/share-change.jpg", "image/jpeg"),
+                           ("/share-games.jpg", "image/jpeg")):
             icon = self.server.request("GET", path)
             self.assertEqual((icon.status, icon.headers["Content-Type"]), (200, kind), path)
 
@@ -168,7 +169,8 @@ class BuiltSite(unittest.TestCase):
         site = Path(self.site.name)
         (site / "assets").mkdir()
         (site / "models").mkdir()
-        for page in ("peak.html", "downhill.html", "emoji.html", "flip.html", "games.html", "index.html"):
+        for page in ("peak.html", "downhill.html", "emoji.html", "flip.html", "change.html", "games.html",
+                     "index.html"):
             (site / page).write_bytes(self.PAGE.replace(b"peak-", page.split(".")[0].encode() + b"-"))
         for name in ("peak-ABCD2345.js", "peak-ABCDEFGH.css", "fall-WXYZ2345.m4a", "camp-WXYZ2345.mp3", "loose.js",
                      "climb-WXYZ2345.jpg", "emojis-WXYZ2345.webp"):
@@ -189,7 +191,8 @@ class BuiltSite(unittest.TestCase):
         self.assertNotIn("jsdelivr", r.headers["Content-Security-Policy"])  # three.js comes with the code
         self.assertIn("'sha256-", r.headers["Content-Security-Policy"])
         self.assertEqual(self.server.request("GET", "/models/mnot.glb").headers["Cache-Control"], "no-cache")
-        for path, name in (("/downhill", b"downhill"), ("/emoji", b"emoji"), ("/flip", b"flip"), ("/games", b"games"),
+        for path, name in (("/downhill", b"downhill"), ("/emoji", b"emoji"), ("/flip", b"flip"), ("/change", b"change"),
+                           ("/games", b"games"),
                            ("/viewer", b"index")):
             r = self.server.request("GET", path)
             self.assertEqual((r.status, r.data), (200, self.PAGE.replace(b"peak-", name + b"-")), path)

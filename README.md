@@ -23,10 +23,11 @@ score server. Each game has its own rules, page and Hall of Fame.
 | Mnot Downhill (prototype) | [Ride the office chair](https://peakmnot.mosredna.eu/downhill) | [The downhill](peak/downhill/README.md): steering, casters, pit stops, bowling and a ski jump |
 | Reaction Run (prototype) | [Fetch the reactions](https://peakmnot.mosredna.eu/emoji) | [Reaction Run](peak/emoji/README.md): a snowy field of the community's Slack emoji, fetched in the thread's order |
 | Table Flip (prototype) | [Adjourn the meeting](https://peakmnot.mosredna.eu/flip) | [Table Flip](peak/flip/README.md): 42 conference tables on two terraces, flipped against the clock, with chain reactions |
+| Exact Change (prototype) | [Get out of the machine](https://peakmnot.mosredna.eu/change) | [Exact Change](peak/change/README.md): pinball in a vending machine, with Mnot as the ball, rails, an upstairs and three bonus levels |
 
 The shared [animation viewer](https://peakmnot.mosredna.eu/viewer) shows Mnot's rig and clips, and in a tab for each
-game what it adds: the downhill's chair, moves and finish party, Reaction Run's emoji, bumps, holes and finale, and
-Table Flip's tables, flip and dance.
+game what it adds: the downhill's chair, moves and finish party, Reaction Run's emoji, bumps, holes and finale,
+Table Flip's tables, flip and dance, and Exact Change's rolling, rails and party.
 
 | | |
 |---|---|
@@ -116,7 +117,7 @@ python -X utf8 server/peak_scores.py --static --port 5294
 ```
 
 Open <http://127.0.0.1:5294/games>. The climb is `/`, the downhill `/downhill`, Reaction Run `/emoji`, Table Flip `/flip`,
-and the viewer `/viewer`. The route table and shared modules are explained in [the multi-game guide](docs/multi-game.md).
+Exact Change `/change` and the viewer `/viewer`. The route table and shared modules are explained in [the multi-game guide](docs/multi-game.md).
 
 The live site runs a production build of the same files: [esbuild](https://esbuild.github.io/) bundles and minifies
 each page's code, three.js goes in a file of its own that browsers keep between releases, and every file is named
@@ -148,6 +149,7 @@ Then open <http://127.0.0.1:8080/>, with the other pages at `/downhill`, `/emoji
 | [`downhill.html`, `peak/downhill/`](peak/downhill/README.md) | The second mini game, a prototype in the same world: Mnot down the mountain on a very expensive office chair |
 | [`emoji.html`, `peak/emoji/`](peak/emoji/README.md) | The third, a prototype: Mnot fetches the community's Slack emoji from a snowy field, in the order the thread asks |
 | [`flip.html`, `peak/flip/`](peak/flip/README.md) | A prototype: Mnot flips every table at a tech conference against the clock, in Cannon ES physics |
+| [`change.html`, `peak/change/`](peak/change/README.md) | A prototype: pinball in a vending machine, with Mnot as the ball; the score server plays each round again |
 | [`server/`](server/README.md) | One high-score server and SQLite database; each game's checker verifies runs for its own board |
 | [`models/`](models/README.md) | The shared Mnot model, rig and animation clips, built from code in Blender |
 | [`games.html`, `peak/games/`](games.html) | The page of all the games, at `/games`: cards, screenshots and navigation goals |
@@ -179,7 +181,7 @@ Then open <http://127.0.0.1:8080/>, with the other pages at `/downhill`, `/emoji
 ## About the high scores
 
 One server shares players and names across games, while each game keeps its own board and run checker. The climb
-uses `/api/peak/`, the downhill `/api/downhill/`, Reaction Run `/api/emoji/` and Table Flip `/api/flip/`; all use the same submission
+uses `/api/peak/`, the downhill `/api/downhill/`, Reaction Run `/api/emoji/`, Table Flip `/api/flip/` and Exact Change `/api/change/`; all use the same submission
 protocol and SQLite database.
 
 The score server doesn't take the browser's word for anything. The climb records each run, and the server checks
@@ -187,7 +189,8 @@ every step against the route and Mnot's physics: standing on rock that is there,
 ice, the wind and the gondola) allow, flying on real parabolas, and reaching every checkpoint. Only then does the
 time go on the board. The downhill's checker verifies the piste, chair physics, pit stops and bonus before its time
 counts, Reaction Run's the field, Mnot's slide on the snow, the list fetched in order and every hole, and Table Flip's
-every grab, flip and chain against the tables, the meter and the gate. See
+every grab, flip and chain against the tables, the meter and the gate. Exact Change sends only its buttons: the server
+plays the round again with the game's own rules and counts the points itself. See
 [server/README.md](server/README.md#several-games).
 
 Every run on a Hall of Fame can be raced or watched back, in every game: **Race ghost** puts a see-through Mnot on

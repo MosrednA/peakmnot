@@ -3,7 +3,7 @@
 // the page's focus and the frame loop are stubbed, so every step is the same each run. Without a controller the climb
 // runs on; with one, its chip and hints show, A starts without a jump, the sticks walk and look, the buttons do what
 // the card says, two controllers or a lost focus or an unplug don't trip it, the downhill and Reaction Run steer by it,
-// and Table Flip walks, grabs, lets go and flips by it.
+// Table Flip walks, grabs, lets go and flips by it, and Exact Change launches, shakes and works its flippers.
 async (page) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -42,7 +42,7 @@ async (page) => {
     await page.waitForFunction(ready, null, { polling: 100, timeout: 60000 });
     // the input is what's checked, not the picture: no drawing, which headless takes long over (the disco most)
     await page.evaluate(() => {
-      (window.peak ?? window.downhill ?? window.emoji ?? window.flip).post.render = () => {};
+      (window.peak ?? window.downhill ?? window.emoji ?? window.flip ?? window.change).post.render = () => {};
       __step(0.5);
     });
   };
@@ -354,6 +354,43 @@ async (page) => {
   check('Table Flip: Y is the round again, A grabs, B lets go, A flips', r.again < 0.01 && r.clock === 0 && r.held
     && r.letGo && r.flipped === 1, r);
   check('Table Flip\'s card has only the rumble setting', r.card && r.rows.join() === 'rumble', r);
+
+  // ------------------------------------------------------------------ Exact Change
+  await open('change.html', () => !!window.change?.padMenu);
+  r = await page.evaluate(xbox => {
+    const c = change, { round } = c, pad = __pad(xbox), up = side => round.field.flippers.filter(f => (f.side > 0) === (side === 1)).every(f => f.on);
+    __pads = [pad];
+    __tap(pad, 0);
+    __step(2);                                   // the title's glide into the round
+    const started = !c.title.visible && round.state === 'lane' && round.charge === 0;
+    __press(pad, 0);
+    __step(0.5);
+    const charge = round.charge;
+    __press(pad, 0, false);
+    __step(0.2);
+    const launched = round.state === 'play';
+    const flips = [4, 5, 6, 7].map(button => {
+      __press(pad, button);
+      __step(0.05);
+      const on = [up(0), up(1)].join();
+      __press(pad, button, false);
+      __step(0.05);
+      return `${on}/${up(0) || up(1)}`;
+    });
+    window.__buzz = [];
+    __tap(pad, 0);                               // A in play is a shake
+    const shook = __buzz.length;
+    __tap(pad, 3);                               // Y: again
+    const again = round.state === 'lane' && round.score === 0;
+    __tap(pad, 9);
+    const rows = [...document.querySelectorAll('#pad-card .pad-row')].map(row => row.dataset.key);
+    return { started, charge, launched, flips, shook, again, card: c.padMenu.open, rows };
+  }, XBOX);
+  check('Exact Change: A starts without a launch, held it squeezes the spring, let go it launches',
+    r.started && r.charge > 0.2 && r.launched, r);
+  check('Exact Change: the bumpers and triggers are the flippers, A shakes, Y is the round again',
+    r.flips.join(' ') === 'true,false/false false,true/false true,false/false false,true/false' && r.shook > 0 && r.again, r);
+  check('Exact Change\'s card has only the rumble setting', r.card && r.rows.join() === 'rumble', r);
 
   check('no errors on any page', errors.length === 0, errors);
   const failed = checks.filter(c => !c.pass);

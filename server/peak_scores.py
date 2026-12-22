@@ -278,17 +278,18 @@ class Handler(BaseHTTPRequestHandler):
 
 class App:
     def __init__(self, data_dir, keys, origins, trusted, static=False, route=None, clock=None, quiet=False,
-                 downhill_route=None, levels=None, emoji_route=None, arena=None, flip_route=None):
-        """route, downhill_route, emoji_route, flip_route: a game's route instead of its file's; levels: the games' other levels, as
+                 downhill_route=None, levels=None, emoji_route=None, arena=None, flip_route=None,
+                 change_route=None):
+        """route, downhill_route, emoji_route, flip_route, change_route: a game's route instead of its file's; levels: the games' other levels, as
         games.load() takes them (tests); arena: the arena's room server (arena.door()), or None."""
         self.db = Database(Path(data_dir) / "peak.sqlite3")
         kwargs = {"clock": clock} if clock else {}
         self.store = Store(self.db, keys, **kwargs)                 # the climb's; .for_game() for another's
         self.games = {game.name: game for game in games.load(peak_route=route, downhill_route=downhill_route,
                                                              levels=levels, emoji_route=emoji_route,
-                                                             flip_route=flip_route)}
+                                                             flip_route=flip_route, change_route=change_route)}
         for game in self.games.values():
-            self.store.for_game(game.name).house(game.house)
+            self.store.for_game(game.name, game.points).house(game.house)
         self.route = self.games["peak"].route
         self.api = api_module.Api(self.store, self.games.values(), origins,
                                   perf=PerfLog(Path(data_dir) / "perf.jsonl", quiet), **kwargs)
@@ -333,7 +334,7 @@ def main(argv=None):
                    "(a game, or a level of one: downhill-<level>)")
     args = p.parse_args(argv)
     data_dir = Path(os.environ.get("DATA_DIR") or ROOT / "data")
-    dev = ",".join(f"http://{host}:{port}" for port in (5280, 5293) for host in ("127.0.0.1", "localhost"))
+    dev = ",".join(f"http://{host}:{port}" for port in (5280, 5293, 5304) for host in ("127.0.0.1", "localhost"))
     origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", dev).split(",") if o.strip()]
     trusted = networks(os.environ.get("TRUSTED_PROXIES", "127.0.0.1/32,::1/128"))
     app = App(data_dir, server_keys(data_dir), origins, trusted, static=args.static,
@@ -361,7 +362,7 @@ def main(argv=None):
 
 def stored_climb(app, run_id, game="peak"):
     """A stored run of the game's: its replay, the claim it finished with and its splits."""
-    store = app.store.for_game(game)
+    store = app.store.for_game(game, app.games[game].points)
     if run_id == "latest":
         row = app.db.one("SELECT id FROM runs WHERE finished IS NOT NULL AND game = ? ORDER BY finished DESC LIMIT 1",
                          (game,))
@@ -370,8 +371,8 @@ def stored_climb(app, run_id, game="peak"):
     if not stored or not run:
         print("No such replay.")
         return None
-    claim = {"time": run["time_ms"], "falls": run["falls"], "dents": run["dents"]}
-    if "clock" in app.games[game].claim:            # the clock is the replay's last sample; the bonus came off it
+    claim = {"time": store.shown(run["time_ms"]), "falls": run["falls"], "dents": run["dents"]}
+    if "bonus" in app.games[game].claim:            # the clock is the replay's last sample; the bonus came off it
         clock = stored[0]["samples"][-1][0]
         claim.update(clock=clock, bonus=clock - run["time_ms"])
     return stored, claim, [(cp, t) for cp, t, _ in json.loads(run["splits"])]
@@ -388,7 +389,7 @@ def fixture(app, run_id, name="climb", game="peak"):
     route = app.games[game].route.data                  # the route it was played on
     data = {"route": route, "claim": claim, "splits": splits, "replay": replay}
     out.write_bytes(gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0))
-    print(f"Saved the {verdict} run ({claim['time']} ms, {len(replay['samples'])} samples) to {out}")
+    print(f"Saved the {verdict} run ({claim['time']}, {len(replay.get('samples') or replay['inputs'])} rows) to {out}")
     return 0
 
 

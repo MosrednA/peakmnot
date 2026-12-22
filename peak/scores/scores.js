@@ -16,11 +16,12 @@ const ms = s => Math.round(s * 1000);
 const sleep = t => new Promise(resolve => setTimeout(resolve, t));
 const hex = buffer => [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, '0')).join('');
 
-// The dev server on 5280 has the score server next door on 5281 (the downhill's preview on 5293 has one on 5294);
+// The dev server on 5280 has the score server next door on 5281 (the downhill's preview on 5293 has one on 5294, Exact
+// Change's on 5304 one on 5305);
 // anywhere else it's behind the same origin. game: 'peak' (the climb) or 'downhill'; level: which of its levels
 // (kit/levels.js), each a board of its own, '' for the first.
 export function apiBase(loc = location, game = 'peak', level = '') {
-  const dev = { 5280: 5281, 5293: 5294 }[loc.port], board = boardName(game, level);
+  const dev = { 5280: 5281, 5293: 5294, 5304: 5305 }[loc.port], board = boardName(game, level);
   return dev ? `${loc.protocol}//${loc.hostname}:${dev}/api/${board}` : `/api/${board}`;
 }
 
