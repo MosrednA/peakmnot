@@ -167,6 +167,8 @@ While iterating, run the checks for the area you changed. Before a push, all of 
 | Reaction Run's replays | `tools/check_emoji_replays.js` on 5280, no score server: the bot's run on field 6 raced and watched, its sounds, jumps in time, the finish, the Hall's buttons |
 | Table Flip's replays | `tools/check_flip_replays.js` on 5280, no score server: the bot's recorded round (the server's fixture) raced and watched, the tables going over as they did, jumps in time, the finish, the Hall's buttons |
 | Exact Change's replays | `tools/check_change_replays.js` on 5280, no score server: a round the bot plays on the spot, watched and raced, jumps in time, the same score at the end |
+| Exact Change's keys | `tools/check_change_keys.js` on 5280, no score server: a flipper comes down even when the browser never reports the release (both Shifts on Windows, Cmd on macOS) |
+| Exact Change's pause | `tools/check_change_pause.js` on 5280, no score server: the round stands still to the tick, every way in and out, and the music on the beat again afterwards |
 | Exact Change's name card | `tools/check_change_card.js` on 5280, no score server: Space, Enter or a tap right after the last can don't start a new round before the card has asked for a name |
 | The animation viewer | `tools/check_controls.js`, deterministic Playwright checks on `index.html` |
 | The gondola | `tools/check_gondola.js`: carried at the pallet's own speed, whatever the frame times |

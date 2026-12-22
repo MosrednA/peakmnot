@@ -115,6 +115,9 @@ const CUES = {
   perfect: () => CUES.jackpot(),
   timeUp: () => tone(700, { to: 180, length: 0.7, level: 0.2, type: 'square' }),
   shake: () => { hiss(140, { length: 0.25, level: 0.9 }); tone(80, { to: 50, length: 0.2, level: 0.35 }); },
+  // a cassette deck: the button's clunk and the motor
+  pause: () => { hiss(1500, { length: 0.05, level: 0.6 }); tone(150, { to: 62, length: 0.09, level: 0.5, type: 'square' }); tone(230, { to: 34, length: 0.85, level: 0.1, type: 'sawtooth' }); },
+  play: () => { hiss(2100, { length: 0.04, level: 0.6 }); tone(190, { to: 90, length: 0.07, level: 0.45, type: 'square' }); tone(40, { to: 210, length: 0.4, level: 0.08, type: 'sawtooth' }); },
   tilt: () => tone(400, { to: 60, length: 0.8, level: 0.3, type: 'sawtooth' }),
   tray: outcome => { if (outcome === 'sold') hiss(500, { length: 0.12, level: 0.5 }); else sounds.play('land-hard'); },
 };

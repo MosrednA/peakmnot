@@ -24,13 +24,16 @@ Mnot's escape plan chalked over it. With every sale it sounds less like house ru
 - **Every sale is returned.** The tray's floor opens and the pneumatic post, the glass tube round the machine, takes
   Mnot to a bonus level and back up onto the spiral: *The Coin Slot* (a long stretch of the tube itself), *The
   Stockroom* under the machine (knock over every can) and *The Competition* on its roof (Diet Mnot, with hit points).
+  Those two have no way out: under the flippers a belt with sloping corners carries Mnot to the middle and throws it back
+  up, within about a second. (A flat belt that threw it straight up kept it in a corner for ten and more.)
   It's one trip: the camera follows into the dark of the tube and out of its light, with no menus or wipes.
 - **Rails.** The Coil (left, a double corkscrew), The Loop (right, a looping, ends upstairs) and The Scenic Route (far
   left, past the turnstile, leaves the machine over the drop). One after another they make combos, and combos multiply the score.
 - **Upstairs**, on the glass mezzanine: its own small flippers, the €1 coin and three sevens for a jackpot, one a visit.
   After it the small flippers go off duty until Mnot has dropped back down.
   Falling off it, one of two rails takes Mnot to a big flipper. Ways up: The Loop, the Lucky Dip (the hole behind the bumpers) or the launch, let go in the purple.
-- **M-N-O-T** is a multipack: three cans at once. 24 bumper hits fill the caffeine meter: double points for 15 seconds.
+- **M-N-O-T** is a multipack: three cans at once, none of them the main one. Only the last one out costs a try, and the
+  game says so when it's down to that one. Paid, the first one out is the sale, and the others go back on the shelf. 24 bumper hits fill the caffeine meter: double points for 15 seconds.
 - **The giant euro** in the middle of the floor turns, and takes a slow Mnot along; a fast shot goes straight over it.
 - **The lock-in.** Six locks in the floor, L-O-C-K-I-N. Rolling over one opens it; with all six open the hole gives Mnot
   back for 20 seconds, both kickers are armed, there are points, and they lock again.
@@ -49,6 +52,14 @@ Controls: A/D, the arrows or both Shifts for the flippers; Space (or S, down) he
 M sound. Touch: hold to launch, then each half of the screen is a flipper. Controller: LB/RB or the triggers, A. After a
 round Enter, Space, a tap or A starts the next one too, but only once the name card has come and gone
 (`tools/check_change_card.js`): the last shake often comes just too late, and would throw the score away.
+
+## The pause
+
+P, the ❚❚ button or a controller's X; leaving the page during play pauses too. It's a cassette: the music winds down in
+pitch and up again (`Music.wind`), and the picture freezes like a tape on pause (`tape.js`). The round stops between two
+of its ticks, so its recording, its score and a ghost never notice. While the tape is slow the music falls behind the
+clock; `wind` moves the clock along by what was lost, or everything that moves on the beat would be off it from then on
+(`tools/check_change_pause.js`).
 
 ## High scores
 
@@ -90,6 +101,7 @@ site. `node --test tools/check_change_analytics.mjs` checks them.
 | `maths.js` | Sine, cosine and powers that come out the same in every browser |
 | `record.js`, `replay.js`, `routedata.js` | Recording a round, playing one again, and the rules' fingerprint |
 | `scores.js`, `hall.js` | The run and the board on the score server; watching a round and racing its ghost |
+| `tape.js` | The pause's picture: a still of the table, torn and shivering like a tape on pause |
 | `party.js` | The finish party: sixteen beats of dance, for three cans and the machine's own parts |
 | `floor.js` | The playfield: the motherboard's picture, its lamps, and the signals that run along the copper |
 | `vendor.js`, `story.js` | The machine's face on its front edge, and what it says, when and why |

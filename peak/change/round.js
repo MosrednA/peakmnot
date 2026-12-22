@@ -3,7 +3,7 @@
 // Paid, it is the way out: the hatch is open for HATCH seconds, and until Mnot drops, everything it hits is a tip.
 // A sale opens a bonus level (bonus.js). Round that: combos over the rails, MNOT for a multipack, the slot's lucky
 // dip, the caffeine meter, the card reader's PIN, the six locks in the floor and the jackpot upstairs. No three.js in here; main.js listens to on(event, data).
-import { BALL, COIN, COINS, LANE, LOCKS, MAIN } from './table.js';
+import { BALL, COIN, COINS, LANE, LOCKS, MAIN, TABLES } from './table.js';
 import { Field, STEP } from './physics.js';
 import { LEVELS, Tunnel, post } from './bonus.js';
 import { long, wrap } from './maths.js';
@@ -34,14 +34,14 @@ export const PRESS = 4, RELEASE = 5;
 
 export class Round {
   // on(event, data): what happens; log(button): what was pressed. script(tick), if any, plays a recorded round, on the
-  // table it was played on (replay.js).
-  constructor(on = () => {}, log = () => {}, table = MAIN) {
-    Object.assign(this, { on, log, table, script: null });
+  // tables it was played on (replay.js).
+  constructor(on = () => {}, log = () => {}, tables = TABLES) {
+    Object.assign(this, { on, log, tables, script: null });
     this.reset();
   }
 
   reset() {
-    this.field = new Field(this.table, (kind, data) => this.touched(kind, data));
+    this.field = new Field(this.tables.main, (kind, data) => this.touched(kind, data));
     Object.assign(this, { state: 'lane', time: 0, clock: 0, ticks: 0, score: 0, cans: CANS, sold: 0, paid: 0, tips: 0, hatch: 0,
       charge: 0, charging: false, tilt: 0, shakes: [], wait: 0, outcome: null, held: [false, false], combo: 0,
       comboLeft: 0, warranty: 0, caffeine: 0, rush: 0, queue: [], bonus: null, legs: [], trap: false, visits: 0, faller: null, jackpots: 0, freed: 0 });
@@ -280,14 +280,14 @@ export class Round {
       return;
     }
     if (!this.open && this.multiball) { this.field.remove(ball); this.on('lost', { ball }); return; }
-    const good = this.open;
+    const good = this.open, others = this.balls.length + this.queue.length - 1;
     Object.assign(this, { state: 'tray', outcome: good ? 'sold' : 'unpaid', wait: good ? 3.4 : 2.6, trap: false, faller: ball, queue: [], charging: false });
     this.field.balls = [ball];
     Object.assign(ball, { vy: Math.max(-7, ball.vy), layer: 'main' });
     if (good) {
       const bonus = this.price * 50 + this.tips;
       this.score += bonus;
-      this.on('sold', { bonus, tips: this.tips, sale: this.sale, ball });
+      this.on('sold', { bonus, tips: this.tips, sale: this.sale, ball, others });
       this.sold++;
     } else {
       this.cans--;
@@ -325,7 +325,8 @@ export class Round {
   }
 
   openBonus(n) {
-    const Level = LEVELS[n % LEVELS.length], on = (name, data) => this.on(name, data), level = () => new Level(on, Math.floor(n / LEVELS.length));
+    const Level = LEVELS[n % LEVELS.length], on = (name, data) => this.on(name, data), again = Math.floor(n / LEVELS.length);
+    const level = () => (Level === Tunnel ? new Level(on, again) : new Level(on, again, this.tables.bonus));
     // the coin slot is a stretch of the post itself; the others are a ride away
     this.legs = Level === Tunnel ? [level] : [() => post(on, Level.sign), level, () => post(on, 'BACK TO SHELF')];
     this.state = 'bonus';

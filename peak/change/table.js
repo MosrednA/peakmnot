@@ -169,12 +169,10 @@ export const MAIN = {
   ].map(s => ({ layer: 'mezz', ...s }))),
 };
 
-// Tables that rounds on the board were played on, by the rules' fingerprint (routedata.js): those still count and play.
-const bothWays = { ...MAIN, gates: MAIN.gates.map(({ aside, ...gate }) => gate) };
-export const EARLIER = new Map([['365ce7b22eba60cf06446010d67d2bec06e54aab49c19e40721ef779e9a01562', bothWays]]);
-
-// The bonus levels' table, a platform of its own up in the sky: no way out at the bottom, a belt throws Mnot back.
-export const ARENA = { width: 7, back: 23, belt: 1.2 };
+// The bonus levels' table, a platform of its own up in the sky: no way out at the bottom. A belt with sloping corners
+// carries Mnot to the middle (carry: how fast) and throws it up there, through the gap between the flippers. slope: from
+// how high up the side walls to how far from the middle.
+export const ARENA = { width: 7, back: 23, belt: 1.2, slope: [3.6, 4] };
 const A = ARENA.width;
 export const BONUS = {
   id: 'arena', gravity: 11, mid: 0, drain: -5, layers: { main: { h: 0 } }, rails: [], targets: [], slot: null, kickers: [], gates: [], discs: [],
@@ -183,9 +181,19 @@ export const BONUS = {
   segments: [
     ...path([[-A, 0], [-A, ARENA.back - 2.5], [-A + 2.5, ARENA.back], [A - 2.5, ARENA.back], [A, ARENA.back - 2.5], [A, 0]]),
     ...path([[-A, 6.4], [-3.4, 4.46]]), ...path([[A, 6.4], [3.4, 4.46]]),
-    { a: [-A, ARENA.belt], b: [A, ARENA.belt], r: 0.1, kick: 24, belt: true },
+    ...path([[-A, ARENA.slope[0]], [-ARENA.slope[1], ARENA.belt], [ARENA.slope[1], ARENA.belt], [A, ARENA.slope[0]]], { kick: 24, belt: true, carry: 9 }),
   ].map(s => ({ layer: 'main', ...s })),
 };
+
+// What a round is played on. EARLIER: what rounds on the board were played on, by the rules' fingerprint (routedata.js):
+// those still count and play.
+export const TABLES = { main: MAIN, bonus: BONUS };
+const bothWays = { ...MAIN, gates: MAIN.gates.map(({ aside, ...gate }) => gate) };
+const flatBelt = { ...BONUS, segments: [...BONUS.segments.slice(0, -3), { layer: 'main', a: [-A, ARENA.belt], b: [A, ARENA.belt], r: 0.1, kick: 24, belt: true }] };
+export const EARLIER = new Map([
+  ['365ce7b22eba60cf06446010d67d2bec06e54aab49c19e40721ef779e9a01562', { main: bothWays, bonus: flatBelt }],
+  ['73651f3e7218ff13d8fea8c47f175b3b7fa1908262c91dd7f82281ca100fcaaa', { main: MAIN, bonus: flatBelt }],
+]);
 
 // Vendor's lock-in: six locks in the floor, on an arc under the big coin. Rolling over one opens it.
 export const LOCKS = [...'LOCKIN'].map((letter, i) => {

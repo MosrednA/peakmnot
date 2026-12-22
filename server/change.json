@@ -1,8 +1,9 @@
 {
   "v": 1,
   "game": "change",
-  "fingerprint": "73651f3e7218ff13d8fea8c47f175b3b7fa1908262c91dd7f82281ca100fcaaa",
+  "fingerprint": "7a8ed988cd4262e1451d25443cb7fac529d8339d51acf23a2438e7d551ae61c9",
   "earlier": [
-    "365ce7b22eba60cf06446010d67d2bec06e54aab49c19e40721ef779e9a01562"
+    "365ce7b22eba60cf06446010d67d2bec06e54aab49c19e40721ef779e9a01562",
+    "73651f3e7218ff13d8fea8c47f175b3b7fa1908262c91dd7f82281ca100fcaaa"
   ]
 }

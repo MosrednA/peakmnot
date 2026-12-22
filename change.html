@@ -76,6 +76,21 @@
   #finish { cursor: pointer; pointer-events: auto; bottom: max(24px, env(safe-area-inset-bottom)); width: min(470px, calc(100% - 32px)); }
   #sales { font-weight: 600; } #record { margin-bottom: 8px; font-weight: 600; color: var(--muted); }
   #hud.partying :is(#title, #price, #side, #help, #shake) { visibility: hidden; }
+  /* the pause: a tape that stands still (tape.js) */
+  #pause { position: absolute; top: 12px; right: 88px; pointer-events: auto; font: 700 12px/19px Fredoka, sans-serif; color: var(--ink); padding: 6px 11px; cursor: pointer; }
+  #pause[aria-pressed="true"] { background: #ffd23d; }
+  :is(body.title-up, body.replay-watch) #pause, #hud.partying #pause { display: none; }
+  #tape { position: absolute; inset: 0; pointer-events: auto; cursor: pointer; background: #0b0a26; transition: opacity 0.3s; }
+  #tape canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+  #tape::after { content: ""; position: absolute; inset: 0; background: radial-gradient(#0000 55%, #0b0a26b0); }
+  #tape :is(b, time) { position: absolute; z-index: 1; font: 700 clamp(34px, 8vw, 84px)/1 Fredoka, sans-serif; color: #fff; text-shadow: 0.05em 0 #ff2f7dcc, -0.05em 0 #22e0ffcc; white-space: nowrap; }
+  #tape b { left: 0; right: 0; top: 38%; text-align: center; animation: ec-shiver 0.9s steps(1) infinite; }
+  #tape time { left: 18px; bottom: 18px; font-size: clamp(18px, 3vw, 30px); font-variant-numeric: tabular-nums; }
+  #tape p { position: absolute; z-index: 1; left: 50%; top: calc(38% + clamp(48px, 10vw, 104px)); translate: -50%; margin: 0; padding: 8px 16px; text-align: center; line-height: 1.6; white-space: nowrap; }
+  #tape.going { opacity: 0; pointer-events: none; } #tape.going :is(b, p, time) { display: none; }
+  @keyframes ec-shiver { 0%, 100% { transform: none; } 8% { transform: translate(-5px, 1px) skewX(-7deg); } 14% { transform: translate(3px, 0); } 20% { transform: none; } 71% { transform: translate(4px, -1px) skewX(5deg); } 76% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #tape b { animation: none; } }
+  body.paused :is(#toast, #help, #shake) { visibility: hidden; }
   #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
   #veil { position: absolute; inset: 0; opacity: 0; }
   #shake { display: none; position: absolute; right: 14px; top: 100px; pointer-events: auto; touch-action: none;
@@ -88,7 +103,7 @@
   body.replay-watch :is(#title, #sound) { display: block !important; } body.replay-watch #toast { display: flex !important; }
   body.replay-watch #price { top: 96px; } body.replay-watch #finish { bottom: calc(118px + env(safe-area-inset-bottom)); }
   body.replay-watch :is(#shake, #again-line, #best-line) { display: none !important; }
-  @media (hover: none) and (pointer: coarse) { #shake { display: block; } #help { display: none; } }
+  @media (hover: none) and (pointer: coarse) { #shake { display: block; } #help, #tape span { display: none; } }
   @media (max-width: 560px) { #title b { display: none; } #title { min-width: 0; } #score { font-size: 20px; } #price { top: 74px; } #side { top: 84px; } #caffeine { width: 92px; } .ec-tag { font-size: 13px; } #toast small { max-width: 78vw; text-align: center; } }
   /* a small screen: watching, the machine's cards go under the controls; racing, the score card names the rival already */
   @media (max-width: 560px) {
@@ -107,6 +122,10 @@
   <div class="pl-bar card"><i></i></div>
 </div>
 <div id="hud">
+  <div id="tape" hidden><canvas></canvas>
+    <b>❚❚ PAUSE</b><time></time>
+    <p class="card">The machine is on its break…<br><span><kbd class="key-only">P</kbd><i class="pg pg-x pad-only"></i> or </span>tap to go on</p>
+  </div>
   <div id="title" class="card"><b>Exact Change</b>
     <div id="stats"><span id="score">0</span><span id="cans"></span></div>
     <div id="best-line">best <span id="best">0</span></div>
@@ -116,10 +135,11 @@
   <div id="flash"></div>
   <div id="veil"></div>
   <button id="sound" class="card" aria-pressed="true">Sound</button>
+  <button id="pause" class="card" type="button" aria-pressed="false" aria-label="Pause">❚❚</button>
   <div id="scores-hud"></div>
   <button id="shake" class="card" type="button">Shake</button>
   <div id="toast"><b></b><small class="card"></small></div>
-  <div id="help"><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> flippers · <kbd>Space</kbd> hold to launch, press to shake · <kbd>R</kbd> again</div>
+  <div id="help"><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> flippers · <kbd>Space</kbd> hold to launch, press to shake · <kbd>P</kbd> pause · <kbd>R</kbd> again</div>
   <div id="title-screen" hidden>
     <div class="ts-top">
       <h1 class="ts-logo">Exact Change</h1>
@@ -130,12 +150,14 @@
       <dl>
         <dt><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>the flippers</dd>
         <dt><kbd>Space</kbd></dt><dd>hold and let go to launch; in play, shake the machine</dd>
+        <dt><kbd>P</kbd></dt><dd>pause</dd>
         <dt><kbd>R</kbd></dt><dd>start again</dd>
         <dt>touch</dt><dd>hold to launch, then left and right half for the flippers</dd>
       </dl>
       <p>Hit coins to pay the exact price. Then the hole in the middle is the way out: drop through it to be sold and
         play a bonus level, or stay for tips. Drop out unpaid and it costs a try.</p>
-      <p>Rails in a row make combos. M-N-O-T is a multipack. Let go of the spiral in the purple for the shortcut.</p>
+      <p>Rails in a row make combos. M-N-O-T is a multipack: three cans, and only the last
+        one out costs a try. Let go of the spiral in the purple for the shortcut.</p>
     </div>
     <div class="ts-bottom">
       <div class="ts-menu">

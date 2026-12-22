@@ -100,7 +100,7 @@ export async function buildArena() {
   const blue = neon('#4aa8f0', { pulses: 3 });
   root.add(floor, lights, fence(around, { h1: 1.6, thick: 0.35, light: neon('#c08bff', { pulses: 9, speed: 1 }), color: '#2a2f6b' }),
     fence([[-w, 6.4], [-3.4, 4.46]], { h1: 1, light: blue }), fence([[w, 6.4], [3.4, 4.46]], { h1: 1, light: blue }),
-    fence([[-w, ARENA.belt], [w, ARENA.belt]], { h1: 0.7, light: neon('#22e0b8', { pulses: 12, speed: 3 }), color: '#164a4a' }),
+    fence([[-w, ARENA.slope[0]], [-ARENA.slope[1], ARENA.belt], [ARENA.slope[1], ARENA.belt], [w, ARENA.slope[0]]], { h1: 0.7, light: neon('#22e0b8', { pulses: 12, speed: 3 }), color: '#164a4a' }),
     box(2 * w + 0.6, 1.2, back + 0.6, V(0, back / 2, -0.75), '#2b2f73'));
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.12, 8, 36).rotateX(Math.PI / 2), neon('#c08bff', { pulses: 4, speed: 2 }));
   mouth.position.copy(V(MOUTH.x, MOUTH.y, 0.05));

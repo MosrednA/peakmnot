@@ -270,6 +270,15 @@ test('the tunnel: steering collects coins, a bar breaks the row, and it always e
   assert.ok(count(seen, 'bar') > 0, 'doing nothing runs into bars');
 });
 
+test('the belt under the platform brings Mnot back within two seconds, from the corners too', () => {
+  for (const mash of [false, true]) for (const x of [-6, -5, -0.5, 0.4, 5, 6]) for (const vx of [-8, 0, 8]) {
+    const field = new Field(BONUS), ball = field.add(x, Math.abs(x) > 4 ? 4.4 : 3.2, { vx, vy: -10 });
+    let t = 0;
+    for (; t < 2.5 && ball.y < 6.6; t += STEP) { if (mash) for (const side of [0, 1]) field.flip(side, t % 0.3 < 0.15); field.step(); }
+    assert.ok(t < 2.1, `from ${x} at ${vx}${mash ? ', mashing' : ''}: still under the flippers`);
+  }
+});
+
 test('the platform never loses Mnot, and the clock ends it', () => {
   for (const Level of [Stockroom, Boss]) {
     const bonus = new Level(() => {}, 0);
@@ -363,12 +372,13 @@ test('the score server knows these rules (node tools/export_change.mjs)', async 
   assert.deepEqual(earlier, [...EARLIER.keys()]);
 });
 
-test('rounds on earlier rules still play as they did: each table still makes its own fingerprint', async () => {
-  for (const [fingerprint, table] of EARLIER) {
-    assert.equal(await routeFingerprint(async () => {}, table), fingerprint);
-    const round = new Round(undefined, undefined, table), recorder = new Recorder(round);
-    while (round.state !== 'over') { autopilot(round); round.step(1 / 60); recorder.update(); }
+test('rounds on earlier rules still play as they did: their tables still make their fingerprint', async () => {
+  for (const [fingerprint, tables] of EARLIER) {
+    assert.equal(await routeFingerprint(async () => {}, tables), fingerprint);
+    const round = new Round(undefined, undefined, tables), recorder = new Recorder(round);
+    // not at an even 60 a second: the bot's timing is so exact then that it can go round one rail for ever
+    while (round.state !== 'over') { autopilot(round); round.step(1 / 100); recorder.update(); }
     const again = playAll(validateReplay(recorder.data(fingerprint), 'today'));
-    assert.deepEqual([again.table, again.score, again.ticks], [table, round.score, round.ticks]);
+    assert.deepEqual([again.tables, again.score, again.ticks], [tables, round.score, round.ticks]);
   }
 });

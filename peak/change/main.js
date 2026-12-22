@@ -28,6 +28,7 @@ import { sounds, cue } from './sound.js';
 import { Title } from './title.js';
 import { Can, MIDDLE } from './can.js';
 import { Party } from './party.js';
+import { Tape } from './tape.js';
 import { VERDICTS, chapter, says } from './story.js';
 import { hookAnalytics } from './analytics.js';
 import { createScores, points as inPoints } from './scores.js';
@@ -174,7 +175,7 @@ const EVENTS = {
   },
   lift({ ball }) { fx.spark(at(ball), { count: 40, color: ['#c08bff', '#fff'], speed: 5, up: 16 }); fx.ring(at(ball), { size: 5, color: '#c08bff' }); hit(0.4); },
   jackpot({ ball }) { wow('Jackpot!', 'Three sevens. Upstairs is closed until you leave.'); boom(at(ball), 1); machine.say('JACKPOT', '7 7 7', '#ffd76a', 2.6); fireworks = 3; },
-  multiball() { wow('Multipack!', 'Three for the price of one.'); hit(0.8, 0.5); fx.lens(1); slowDown(0.35, 0.5); machine.say('MULTIPACK', 'M · N · O · T', '#7dffd4', 3); fireworks = 2; },
+  multiball() { wow('Multipack!', 'Three cans, one try: only the last one counts.'); hit(0.8, 0.5); fx.lens(1); slowDown(0.35, 0.5); machine.say('MULTIPACK', 'M · N · O · T', '#7dffd4', 3); fireworks = 2; },
   extra({ ball }) { fx.spark(at(ball), { count: 26, color: '#4aa8f0', speed: 9 }); },
   trap(outcome) {
     music.muffle(1.6);
@@ -184,7 +185,12 @@ const EVENTS = {
     hit(0.35);
   },
   suck({ mouth }) { fx.ring(V(mouth.x, mouth.y, 0.2), { size: 6, color: '#c08bff' }); fx.lens(0.5); },
-  lost: ({ ball }) => fx.pop(at(ball).add(_v.set(0, 2, 0)), 'one down', { color: '#ff9d8d', size: 0.9 }),
+  // no can of a multipack is the main one: whichever is left at the end is the one that counts
+  lost({ ball }) {
+    const left = round.balls.length + round.queue.length;
+    fx.pop(at(ball).add(_v.set(0, 2, 0)), left > 1 ? `${left} left` : 'one left', { color: '#ff9d8d', size: 0.9 });
+    if (left === 1) toast('Last can', 'The others were free. This one counts.', 'oops');
+  },
   rush() { wow('Caffeine!', `Everything counts double. ${CAFFEINE.lasts} seconds.`); hit(0.7, 0.6); fx.lens(1.1); machine.say('CAFFEINE', '× 2 × 2 × 2 × 2', '#ffb52e', 2.5); },
   warranty({ ball }) { fx.ring(at(ball), { size: 5, color: '#7dffd4' }); toast('Under warranty', 'Back in you go.', 'checkpoint'); },
   paid({ pin }) {
@@ -196,8 +202,9 @@ const EVENTS = {
   cancelled: () => toast('Cancelled', 'Took too long. Your change has been kept.', 'oops'),
   shake() { wobble = 1; hit(0.5); pad.rumble('hit'); toast.once('shake', 'Shake!', 'Three in a row is a tilt.'); },
   tilt() { music.muffle(2.4); wobble = 1; toast('Tilt', 'The flippers have gone to lunch.', 'oops'); },
-  sold({ bonus, sale, ball }) {
-    wow('Sold!', `${sale.name} · +${bonus}`);
+  sold({ bonus, sale, ball, others }) {
+    // paid, the first can of a multipack out is the sale; without a word the others just seem to vanish
+    wow('Sold!', `${sale.name} · +${bonus}${others ? ` · the other ${others > 1 ? 'two go' : 'one goes'} back on the shelf` : ''}`);
     boom(at(ball), 1);
     slowDown(0.3, 0.6);
     fireworks = 4;
@@ -294,6 +301,7 @@ const scores = createScores({ round, route: () => routeFingerprint(), manual: ma
 function forget() { for (const name in tally) delete tally[name]; }
 function again() {
   if (watching) return;
+  pause(false);
   round.reset();
   scores.reset();
   forget();
@@ -368,15 +376,25 @@ addEventListener('keydown', e => {
   if (e.code in SIDES || PRESS.has(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyM') $('sound').click();
+  else if (e.code === 'KeyP') pause(!paused);
   else if (e.code === 'KeyR' || (ended() && ['Enter', 'Space'].includes(e.code))) again();
+  else if (paused) { if (['Enter', 'Space'].includes(e.code)) pause(false); }
   else if (e.code in SIDES) hold(SIDES[e.code], e.code, true);
   else if (PRESS.has(e.code)) round.press();
 });
+// Not every release is reported. Windows, with both Shifts down, only tells of the last one let go of; macOS of no key at
+// all while Cmd is down. Without this a flipper would stay up until its key was pressed again.
 addEventListener('keyup', e => {
-  if (e.code in SIDES) hold(SIDES[e.code], e.code, false);
+  if (e.key === 'Meta' || e.code.startsWith('Meta')) letGo();
+  else if (e.code.startsWith('Shift') && !e.shiftKey) for (const side of [0, 1]) hold(side, side ? 'ShiftRight' : 'ShiftLeft', false);
+  else if (e.code in SIDES) hold(SIDES[e.code], e.code, false);
   else if (PRESS.has(e.code) && !watching) round.release();
 });
-addEventListener('blur', letGo);
+// away from the page the keys don't get here, so the table waits too
+function away() { letGo(); if (!manual && !bot && round.state !== 'lane') pause(true); }
+addEventListener('blur', away);
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());   // on macOS its menu swallows the release
 // a finger or the mouse: in the lane it presses the spiral, in play each half of the screen is a flipper
 const fingers = new Map();
 renderer.domElement.addEventListener('pointerdown', e => {
@@ -398,15 +416,37 @@ for (const type of ['pointerup', 'pointercancel']) {
 $('shake').addEventListener('pointerdown', () => { if (round.state === 'play') round.press(); });
 $('finish').addEventListener('click', () => { if (ended()) again(); });
 
+// The pause: the round stands still between two of its ticks, so its recording, its score and a ghost never notice
+const tape = new Tape($('tape'), renderer.domElement);
+let paused = false;
+function pause(on) {
+  if (on === paused || (on && (watching || title.visible || round.state === 'over'))) return;
+  if (on) letGo();
+  paused = on;
+  document.body.classList.toggle('paused', on);
+  $('pause').setAttribute('aria-pressed', on);
+  cue(on ? 'pause' : 'play');
+  music.wind(on ? 0 : 1, on ? 0.9 : 0.45);
+  if (!on) { tape.play(); slowDown(0.35, 0.6); return; }
+  const s = Math.floor(round.time);
+  $('tape').querySelector('time').textContent = [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+  render();
+  tape.stop();
+}
+$('pause').addEventListener('click', () => { $('pause').blur(); pause(!paused); });
+$('tape').addEventListener('click', () => pause(false));
+
 const pad = new GamepadInput();
 const padMenu = new PadMenu(pad, { sounds,
   controls: [['lb', 'left flipper'], ['rb', 'right flipper'], ['a', 'hold to launch, press to shake'],
-    ['y', 'start again'], ['view', 'sound on or off'], ['menu', 'this card']],
+    ['x', 'pause'], ['y', 'start again'], ['view', 'sound on or off'], ['menu', 'this card']],
   help: [['lb', 'left'], ['rb', 'right'], ['a', 'launch, shake'], ['menu', 'more']] });
 let padPress = false;
 function readPad(dt) {
   pad.poll();
-  const mine = pad.connected && !padMenu.update(dt) && !title.visible && !watching;
+  const here = pad.connected && !padMenu.update(dt) && !title.visible && !watching, mine = here && !paused;
+  if (here && (pad.fresh.has(BUTTON.x) || (paused && pad.fresh.has(BUTTON.a)))) { pause(!paused); return; }
+  if (here && paused && pad.fresh.has(BUTTON.y)) { again(); return; }
   hold(0, 'pad', mine && (pad.down(BUTTON.lb) || pad.value(BUTTON.lt) > 0.2 || pad.down(BUTTON.left)));
   hold(1, 'pad', mine && (pad.down(BUTTON.rb) || pad.value(BUTTON.rt) > 0.2 || pad.down(BUTTON.right)));
   // only a new press counts: the one that closed the title is still down when the round begins
@@ -548,6 +588,8 @@ function leaving() {
 const LIT = ['#ff4f8b', '#22e0b8', '#ffb52e', '#4aa8f0'];
 function step(real) {
   if (!(real > 0)) return;
+  tape.update(real);
+  if (paused) { readPad(real); return; }
   time += real;
   overFor += real;
   shaderTime.value = time;
@@ -610,10 +652,10 @@ fx.pass.enabled = true;
 render();
 fx.pass.enabled = false;
 render();
-startLoop({ manual, post, step, render });
+startLoop({ manual, post, step, render: () => { if (!paused) render(); } });
 replays?.load();
 if (!mode && !manual && params.has('hall')) scores.board?.openHall();        // back from a replay (controller.js)
-expose('change', { THREE, renderer, scene, camera, post, stage, round, cans, mnot, machine, arena, tunnel, fx, mood, music, sounds, title, again, pad, padMenu, RAILS, scores, level,
+expose('change', { THREE, renderer, scene, camera, post, stage, round, cans, mnot, machine, arena, tunnel, fx, mood, music, sounds, title, again, pause, get paused() { return paused; }, pad, padMenu, RAILS, scores, level,
   get replays() { return replays; }, get watch() { return watch; }, get ghost() { return ghost; },
   autopilot(on = true) { bot = on; if (on) scores.off('the bot is playing'); else letGo(); } }, { step, render });
 if (perf) import('./perf.js').then(m => m.probe(window.change));

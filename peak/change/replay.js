@@ -3,7 +3,7 @@
 import { STEP } from './physics.js';
 import { Round } from './round.js';
 import { LONGEST, MOST, startOf } from './record.js';
-import { EARLIER, MAIN } from './table.js';
+import { EARLIER, TABLES } from './table.js';
 
 const isInt = Number.isSafeInteger;
 function invalid(message) { throw new Error(`Invalid replay: ${message}`); }
@@ -42,7 +42,7 @@ export function script(replay, round) {
 
 // The round up to a tick, from where it is; from the start when it's past it already.
 export function playTo(round, replay, tick) {
-  if (!round.script || tick < round.ticks) { round.table = EARLIER.get(replay.route) ?? MAIN; round.reset(); round.script = script(replay, round); }
+  if (!round.script || tick < round.ticks) { round.tables = EARLIER.get(replay.route) ?? TABLES; round.reset(); round.script = script(replay, round); }
   while (round.ticks < tick && round.state !== 'over') round.tick(STEP);
 }
 

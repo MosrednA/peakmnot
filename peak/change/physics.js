@@ -121,6 +121,8 @@ export class Field {
     if (air < 0.6 && this.enter(b, dt)) return;
     for (const s of this.def.segments) if (s.layer === b.layer) this.capsule(b, s);
     for (const t of this.targets) if (!t.down && t.layer === b.layer && air < LOW) this.target(b, t);
+    if (b.thrown && b.vy > 0 && b.y < 6.5) return;
+    b.thrown = false;
     for (const f of this.flippers) if (f.layer === b.layer && air < LOW) this.flipper(b, f);
     for (const o of this.bumpers) if (o.layer === b.layer && !o.gone) this.bumper(b, o, air);
     const v = long(b.vx, b.vy);
@@ -228,7 +230,15 @@ export class Field {
     const at = this.touch(b, ...s.a, ...s.b, s.r);
     if (!at) return;
     const hard = this.bounce(b, at, FEEL.wall);
-    if (s.belt) { this.kick(b, at, s.kick); this.hit('belt', { ball: b, strength: 1 }); }
+    if (s.carry && Math.abs(b.x) > 0.15) {         // held on to, along the belt and towards the middle
+      const [dx, dy] = [s.b[0] - s.a[0], s.b[1] - s.a[1]], v = (b.x > 0 ? -s.carry : s.carry) / long(dx, dy);
+      Object.assign(b, { vx: dx * v, vy: dy * v });
+    } else if (s.belt) {
+      this.kick(b, at, s.kick);
+      // with a hop, over the flippers whatever they're doing: from below they'd keep knocking it back
+      if (s.carry) Object.assign(b, { vx: -b.x * s.kick / 3, vh: 9, thrown: true });
+      this.hit('belt', { ball: b, strength: 1 });
+    }
     else if (s.kick && hard > 1.2 && at.t > 0.05 && at.t < 0.95) {
       // each hit in a row is weaker, or Mnot would go to and fro between the two for ever
       this.kick(b, at, s.kick * power(0.75, this.volley++));

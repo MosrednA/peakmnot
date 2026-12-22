@@ -67,9 +67,9 @@ export const post = (on, sign) => new Tunnel(on, 0, { length: 125, start: 38, po
 export const MOUTH = { x: 0, y: 8.6 };
 const SUCK = 1.1;
 class Platform {
-  constructor(on, seconds) {
+  constructor(on, seconds, table = BONUS) {
     Object.assign(this, { on, seconds, points: 0, time: 0, clock: 0, done: false, over: 0, row: 0 });
-    this.field = new Field(BONUS, (kind, data) => this.touched(kind, data));
+    this.field = new Field(table, (kind, data) => this.touched(kind, data));
     this.field.add(MOUTH.x, MOUTH.y, { vx: 2.4, vy: 2, vh: 17 });
   }
   get left() { return Math.max(0, 1 - this.time / this.seconds); }
@@ -103,8 +103,8 @@ class Platform {
 // A wall of cans to knock over: breakout, with flippers and gravity.
 export class Stockroom extends Platform {
   static sign = 'STOCKROOM';
-  constructor(on, round = 0) {
-    super(on, 38);
+  constructor(on, round = 0, table = BONUS) {
+    super(on, 38, table);
     Object.assign(this, { kind: 'stockroom', name: 'The Stockroom', hint: 'Returns go back on the pile. Knock it over.' });
     const colors = ['#ff4f8b', '#ffb52e', '#22e0b8', '#4aa8f0', '#c08bff'], rows = Math.min(5, 4 + round);
     for (let r = 0; r < rows; r++) {
@@ -129,8 +129,8 @@ export class Stockroom extends Platform {
 // takes it personally.
 export class Boss extends Platform {
   static sign = 'ROOF';
-  constructor(on, round = 0) {
-    super(on, 55);
+  constructor(on, round = 0, table = BONUS) {
+    super(on, 55, table);
     Object.assign(this, { kind: 'boss', name: 'The Competition', hint: 'Vendor ordered your replacement. Send it back.' });
     this.boss = { x: 0, y: 16, r: 1.9, kick: 15, color: '#c9d3e6', layer: 'main', glow: 0, boss: true };
     this.most = this.hp = 10 + 3 * Math.min(4, round);

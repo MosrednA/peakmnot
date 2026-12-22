@@ -4,7 +4,7 @@
 // comes out in it. So would a browser that counts differently: its rounds would then stay off the board, not be
 // turned down. To refresh server/change.json after a change:
 //   node tools/export_change.mjs
-import { BONUS, COINS, LOCKS, MAIN } from './table.js';
+import { COINS, LOCKS, TABLES } from './table.js';
 import { FEEL } from './physics.js';
 import { Boss, Stockroom, TUBE, Tunnel } from './bonus.js';
 import { CAFFEINE, CANS, HATCH, Round, SALES, SWEET, autopilot } from './round.js';
@@ -30,9 +30,9 @@ async function sha256(text) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// pause(): a promise, awaited every so often; table: these rules' own, or an earlier one
-export async function routeFingerprint(pause = () => new Promise(done => setTimeout(done, 12)), table = MAIN) {
-  const make = () => new Round(undefined, undefined, table), rounds = [await trial(make(), 36000, pause)];
+// pause(): a promise, awaited every so often; tables: these rules' own, or earlier ones
+export async function routeFingerprint(pause = () => new Promise(done => setTimeout(done, 12)), tables = TABLES) {
+  const make = () => new Round(undefined, undefined, tables), rounds = [await trial(make(), 36000, pause)];
   for (const i of LEVELS.keys()) {
     const round = make();
     round.sold = i + 1;
@@ -40,5 +40,5 @@ export async function routeFingerprint(pause = () => new Promise(done => setTime
     while (round.bonus.post) { round.bonus.done = true; round.closeBonus(); }
     rounds.push(await trial(round, 7200, pause));
   }
-  return sha256(JSON.stringify({ v: 1, MAIN: table, BONUS, COINS, LOCKS, FEEL, TUBE, CAFFEINE, CANS, HATCH, SALES, SWEET, rounds }));
+  return sha256(JSON.stringify({ v: 1, MAIN: tables.main, BONUS: tables.bonus, COINS, LOCKS, FEEL, TUBE, CAFFEINE, CANS, HATCH, SALES, SWEET, rounds }));
 }
