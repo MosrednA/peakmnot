@@ -23,8 +23,8 @@ HOUSES = len(games.CHANGE_HOUSE)
 TICK, BUTTON = 0, 1
 
 
-def recorded(seed):
-    done = subprocess.run([change.NODE, str(HERE.parent / "tools" / "change_run.mjs"), str(seed)], check=True,
+def recorded(seed, *rules):
+    done = subprocess.run([change.NODE, str(HERE.parent / "tools" / "change_run.mjs"), str(seed), *rules], check=True,
                           capture_output=True, encoding="utf-8")
     return json.loads(done.stdout)
 
@@ -32,7 +32,7 @@ def recorded(seed):
 class ChangeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.runs = sorted((recorded(seed) for seed in (5, 9)), key=lambda run: run["claim"]["time"])
+        cls.runs = sorted((recorded(seed) for seed in (11, 1)), key=lambda run: run["claim"]["time"])
         cls.run_ = cls.runs[0]
 
     def setUp(self):
@@ -99,6 +99,20 @@ class TheRound(ChangeTest):
         points = [e["time"] for e in self.board()["entries"]]
         self.assertEqual(points, sorted(points, reverse=True))
         self.assertEqual(points[2:], sorted((house[3] for house in games.CHANGE_HOUSE), reverse=True))
+
+
+    def test_a_round_on_earlier_rules_still_counts(self):
+        run = recorded(5, "earlier")
+        self.assertIn(run["replay"]["route"], run["route"]["earlier"])
+        r = self.server.request("POST", "/api/change/run", {"v": 1, "route": run["replay"]["route"], "t0": 0})
+        self.assertEqual(r.status, 201, r.data)
+        c = self.player(run)
+        r = c.finish()
+        self.assertEqual(r.status, 200, r.data)
+        self.assertNotIn("psst", r.json)
+        # and it's not today's rules' round
+        today = change.play({**run["replay"], "route": run["route"]["fingerprint"]})
+        self.assertNotEqual(today["time"], run["claim"]["time"])
 
 
 class TheCheats(ChangeTest):

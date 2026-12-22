@@ -250,7 +250,8 @@ class Api:
         t0 = data.get("t0")
         if data.get("v") != 1 or type(t0) is not int or not 0 <= t0 <= MAX_T0:
             raise loud("malformed")
-        if data.get("route") != b.route.fingerprint:
+        # a route can still take runs on the ones before it (change.py), for a page that was open while it changed
+        if data.get("route") not in (b.route.fingerprint, *getattr(b.route, "earlier", ())):
             raise loud("route")
         run_id, nonce = b.store.new_run(who, t0)
         return 201, {"run": run_id, "nonce": nonce, "expires": int(self.clock() + 3 * 3600)}, None, {}

@@ -101,6 +101,7 @@ const CUES = {
   disc: () => { tone(330, { to: 262, length: 0.22, level: 0.1, type: 'sine' }); hiss(380, { length: 0.2, level: 0.14 }); },
   extended: () => CUES.paid(),
   spin: () => tone(1250, { to: 980, length: 0.035, level: 0.13, type: 'square' }),
+  aside: () => { sweep(620, 240, 0.12, 0.16); hiss(900, { length: 0.08, level: 0.35 }); },
   kicker: () => { sweep(140, 980, 0.2, 0.24); hiss(400, { length: 0.14, level: 0.6 }); },
   // the floor goes, a moment of nothing, and then the long way down
   trap: () => { hiss(260, { length: 0.16, level: 0.8 }); tone(110, { to: 60, length: 0.14, level: 0.4, type: 'square' }); setTimeout(() => tone(1100, { to: 170, length: 0.75, level: 0.2, type: 'triangle' }), 600); },

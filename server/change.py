@@ -31,14 +31,15 @@ class Broken(RuntimeError):
 
 
 class Route:
-    """The rules as the server knows them: only their fingerprint. No splits: one stretch, from the first press to the
+    """The rules as the server knows them: only their fingerprint, and those of the earlier ones it can still play
+    (table.js EARLIER), for a page that was open while they changed. No splits: one stretch, from the first press to the
     last can, which takes a few seconds at least."""
 
     checkpoints = ("start",)
     top_speed = 36.0                # m/s (physics.js FEEL.max), for the jokes
 
     def __init__(self, data):
-        self.data, self.fingerprint = data, data["fingerprint"]
+        self.data, self.fingerprint, self.earlier = data, data["fingerprint"], tuple(data.get("earlier", ()))
 
     @classmethod
     def load(cls, path=ROUTE_FILE):
@@ -81,7 +82,7 @@ def play(replay):
 
 def verify(route, replay, claim, splits):
     check_shape(replay)
-    if replay["route"] != route.fingerprint:
+    if replay["route"] not in (route.fingerprint, *route.earlier):
         return Rejection("edited", "the replay is for other rules")
     end = play(replay)
     at = claim.get("clock")

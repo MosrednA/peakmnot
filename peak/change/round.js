@@ -33,14 +33,15 @@ export const SALES = [
 export const PRESS = 4, RELEASE = 5;
 
 export class Round {
-  // on(event, data): what happens; log(button): what was pressed. script(tick), if any, plays a recorded round.
-  constructor(on = () => {}, log = () => {}) {
-    Object.assign(this, { on, log, script: null });
+  // on(event, data): what happens; log(button): what was pressed. script(tick), if any, plays a recorded round, on the
+  // table it was played on (replay.js).
+  constructor(on = () => {}, log = () => {}, table = MAIN) {
+    Object.assign(this, { on, log, table, script: null });
     this.reset();
   }
 
   reset() {
-    this.field = new Field(MAIN, (kind, data) => this.touched(kind, data));
+    this.field = new Field(this.table, (kind, data) => this.touched(kind, data));
     Object.assign(this, { state: 'lane', time: 0, clock: 0, ticks: 0, score: 0, cans: CANS, sold: 0, paid: 0, tips: 0, hatch: 0,
       charge: 0, charging: false, tilt: 0, shakes: [], wait: 0, outcome: null, held: [false, false], combo: 0,
       comboLeft: 0, warranty: 0, caffeine: 0, rush: 0, queue: [], bonus: null, legs: [], trap: false, visits: 0, faller: null, jackpots: 0, freed: 0 });

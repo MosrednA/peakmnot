@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BALL, BONUS, COINS, DRAIN, LOCKS, MAIN, MEZZ, MID, RAILS, SIDE, TOP } from '../peak/change/table.js';
+import { BALL, BONUS, COINS, DRAIN, EARLIER, LOCKS, MAIN, MEZZ, MID, RAILS, SIDE, TOP } from '../peak/change/table.js';
 import { FEEL, Field, STEP } from '../peak/change/physics.js';
 import { CAFFEINE, CANS, HATCH, Round, SALES, SWEET, UNLOCKED, autopilot } from '../peak/change/round.js';
 import { Party } from '../peak/change/party.js';
@@ -46,6 +46,9 @@ test('the rails are smooth, start and end where they should, and stay above the 
   }
 });
 
+// whether a ball lies within a flipper's reach
+const within = (ball, f) => { const reach = (ball.x - f.x) * -f.side; return !ball.rail && ball.layer === f.layer && reach > 0.25 && reach < f.length && Math.abs(ball.y - (f.y - reach * 0.5)) < 0.9; };
+
 test('a good run-up takes every rail to its end; a slow one rolls back out', () => {
   for (const rail of RAILS.filter(r => r.mouth)) for (const [v, want] of [[20, 'off'], [5, 'back']]) {
     let got = null;
@@ -55,6 +58,24 @@ test('a good run-up takes every rail to its end; a slow one rolls back out', () 
     assert.equal(got, want, `${rail.id} at ${v}`);
     if (got === 'off') assert.equal(ball.layer, rail.to);
   }
+});
+
+test('a shot too slow for The Scenic Route comes back to a flipper, not down the outer lane', () => {
+  let shots = 0, saved = 0;
+  for (let v = 4; v <= 19; v++) for (const off of [-0.8, -0.4, 0, 0.4, 0.8]) for (const vx of [-2, 0, 2]) {
+    let kicked = false, met = false;
+    const field = new Field(MAIN, k => { kicked ||= k === 'kicker'; }), ball = field.add(-8.66 + off, 25.2, { vx, vy: v });
+    run(field, 12, () => { met ||= field.flippers.some(f => within(ball, f)); return !met && !kicked && ball.y > 1.3; });
+    assert.ok(!kicked && (met || ball.x > -8), `at ${v}, ${off} off: the outer lane`);
+    shots++;
+    saved += met;
+  }
+  assert.ok(saved > 0.9 * shots, `${saved} of ${shots} reach a flipper`);
+  // and so does one the kicker threw up there
+  const [seen, on] = listen(), field = new Field(MAIN, on), ball = field.add(-9.1, 4.6, { vy: -8 });
+  let met = false;
+  run(field, 12, () => { met ||= field.flippers.some(f => within(ball, f)); return !met && ball.y > 1.3; });
+  assert.ok(count(seen, 'kicker') === 1 && met, 'the kicker throws Mnot up for nothing');
 });
 
 test('each main flipper can reach a rail and MNOT, from different spots', () => {
@@ -70,9 +91,6 @@ test('each main flipper can reach a rail and MNOT, from different spots', () => 
     assert.ok(found.has('mnot') && found.size >= 3, `flipper ${side}: ${[...found]}`);
   }
 });
-
-// whether a ball lies within a flipper's reach
-const within = (ball, f) => { const reach = (ball.x - f.x) * -f.side; return !ball.rail && ball.layer === f.layer && reach > 0.25 && reach < f.length && Math.abs(ball.y - (f.y - reach * 0.5)) < 0.9; };
 
 test('every way up brings Mnot past a small flipper, and falling off brings it to a big one', () => {
   for (const [id, v] of [['loop', 12], ['loop', 18], ['loop', 25], ['skill', 14], ['skill', 20], ['lift', 6]]) {
@@ -340,6 +358,17 @@ test('the rules count the same in every browser: no maths but + - * / and the sq
 });
 
 test('the score server knows these rules (node tools/export_change.mjs)', async () => {
-  const { fingerprint } = JSON.parse(readFileSync(new URL('../server/change.json', import.meta.url), 'utf8'));
+  const { fingerprint, earlier } = JSON.parse(readFileSync(new URL('../server/change.json', import.meta.url), 'utf8'));
   assert.equal(await routeFingerprint(async () => {}), fingerprint);
+  assert.deepEqual(earlier, [...EARLIER.keys()]);
+});
+
+test('rounds on earlier rules still play as they did: each table still makes its own fingerprint', async () => {
+  for (const [fingerprint, table] of EARLIER) {
+    assert.equal(await routeFingerprint(async () => {}, table), fingerprint);
+    const round = new Round(undefined, undefined, table), recorder = new Recorder(round);
+    while (round.state !== 'over') { autopilot(round); round.step(1 / 60); recorder.update(); }
+    const again = playAll(validateReplay(recorder.data(fingerprint), 'today'));
+    assert.deepEqual([again.table, again.score, again.ticks], [table, round.score, round.ticks]);
+  }
 });

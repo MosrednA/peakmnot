@@ -160,6 +160,7 @@ const EVENTS = {
   launch({ sweet, ball }) { fx.spark(at(ball), { count: 40, color: ['#4aa8f0', '#fff'], speed: 9, up: 3, vel: new THREE.Vector3(0, 0, 6) }); fx.lens(sweet ? 1 : 0.5); hit(0.4); if (sweet) machine.say('SHORTCUT', 'Someone read the tips.', '#c08bff'); },
   sweet({ ball }) { fx.ring(at(ball), { size: 6, color: '#c08bff' }); fx.lens(0.6); },
   ride({ ball, thing }) { fx.ring(at(ball), { size: 5, color: thing.color }); fx.spark(at(ball), { count: 26, color: [thing.color, '#fff'], speed: 12 }); fx.lens(0.7); splash(ball, thing.color, 2); machine.say(thing.name.toUpperCase(), { coil: 'Please hold on to your lid.', loop: 'Gravity is a suggestion.', scenic: 'You are now leaving the machine.' }[thing.id], thing.color, 2.4); },
+  aside({ ball }) { fx.ring(at(ball), { color: '#ffb52e', size: 3 }); fx.spark(at(ball), { count: 14, color: ['#ffb52e', '#fff'], speed: 6, up: 3, vel: new THREE.Vector3(7, 0, 0) }); canOf(ball).knock(0.4); toast.once('aside', 'Way in only', 'The turnstile shows you back to the table.'); },
   back({ thing }) { machine.say('ALMOST', `${thing.name} wants a run-up.`, '#ff8f7d', 1.4); },
   rail({ ball, rail, combo }) {
     fx.spark(at(ball), { count: 30, color: [rail.color, '#fff'], speed: 10 });

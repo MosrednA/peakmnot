@@ -28,7 +28,10 @@ async (page) => {
     const load = file => import(`/peak/change/${file}.js`);
     const [{ Round, autopilot }, { Recorder }, { routeFingerprint }] = await Promise.all(['round', 'record', 'routedata'].map(load));
     const round = new Round(), recorder = new Recorder(round);
-    while (round.state !== 'over') { autopilot(round); round.step(1 / 60); recorder.update(); }
+    // frames of all lengths: at an even 60 a second the bot's timing is so exact that it can go round one rail for ever
+    let seed = 11;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    while (round.state !== 'over') { autopilot(round); round.step(0.004 + 0.03 * random()); recorder.update(); }
     const { time, falls, dents } = recorder.result();
     return { time, falls, dents, replay: recorder.data(await routeFingerprint()) };
   });

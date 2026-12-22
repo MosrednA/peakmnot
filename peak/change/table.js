@@ -150,8 +150,9 @@ export const MAIN = {
   kickers: [{ x0: -SIDE, x1: MID - 7.5, y: 4.4, v: 31 }, { x0: MID + 7.5, x1: LANE.x, y: 4.4, v: 28 }],
   // the giant euro in the floor. It turns, and takes along whatever rolls over it slowly; speed: rad/s
   discs: [{ x: MID, y: 17.5, r: 3, speed: 2.4 }],
-  // the turnstile in front of The Scenic Route
-  gates: [{ x0: -SIDE, x1: -7.32, y: 24 }],
+  // the turnstile in front of The Scenic Route. It only lets Mnot through on the way up: coming back down, it throws
+  // Mnot out onto the table, at least this fast (aside), or a shot too slow for the rail would always end in the outer lane
+  gates: [{ x0: -SIDE, x1: -7.32, y: 24, aside: 5 }],
   rails: RAILS,
   slot: { x: MID, y: 39, r: 1 },
   segments: [
@@ -167,6 +168,10 @@ export const MAIN = {
     ...path([[MEZZ.left, 36.8], [MID - 2.95, 35.75]]), ...path([[MEZZ.right, 36.8], [MID + 2.95, 35.75]]),
   ].map(s => ({ layer: 'mezz', ...s }))),
 };
+
+// Tables that rounds on the board were played on, by the rules' fingerprint (routedata.js): those still count and play.
+const bothWays = { ...MAIN, gates: MAIN.gates.map(({ aside, ...gate }) => gate) };
+export const EARLIER = new Map([['365ce7b22eba60cf06446010d67d2bec06e54aab49c19e40721ef779e9a01562', bothWays]]);
 
 // The bonus levels' table, a platform of its own up in the sky: no way out at the bottom, a belt throws Mnot back.
 export const ARENA = { width: 7, back: 23, belt: 1.2 };

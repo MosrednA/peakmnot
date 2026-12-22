@@ -93,7 +93,13 @@ export class Field {
     if (Math.floor(g.angle / Math.PI) !== before) this.hit('spin', { thing: g });
   }
   lanes(b, y) {
-    for (const g of this.gates) if ((y - g.y) * (b.y - g.y) < 0 && b.x > g.x0 && b.x < g.x1) g.speed = b.vy * 1.5;
+    for (const g of this.gates) {
+      if ((y - g.y) * (b.y - g.y) >= 0 || b.x < g.x0 || b.x > g.x1) continue;
+      g.speed = b.vy * 1.5;
+      if (!g.aside || b.vy > 0) continue;
+      b.vx = Math.max(b.vx, g.aside);
+      this.hit('aside', { ball: b, thing: g });
+    }
     this.kickers.forEach((k, side) => {
       if (!k.armed || b.vy > 0 || b.y > k.y || b.x < k.x0 || b.x > k.x1) return;
       Object.assign(k, { armed: false, glow: 1 });

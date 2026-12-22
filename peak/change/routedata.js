@@ -30,15 +30,15 @@ async function sha256(text) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// pause(): a promise, awaited every so often
-export async function routeFingerprint(pause = () => new Promise(done => setTimeout(done, 12))) {
-  const rounds = [await trial(new Round(), 36000, pause)];
+// pause(): a promise, awaited every so often; table: these rules' own, or an earlier one
+export async function routeFingerprint(pause = () => new Promise(done => setTimeout(done, 12)), table = MAIN) {
+  const make = () => new Round(undefined, undefined, table), rounds = [await trial(make(), 36000, pause)];
   for (const i of LEVELS.keys()) {
-    const round = new Round();
+    const round = make();
     round.sold = i + 1;
     round.openBonus(i);
     while (round.bonus.post) { round.bonus.done = true; round.closeBonus(); }
     rounds.push(await trial(round, 7200, pause));
   }
-  return sha256(JSON.stringify({ v: 1, MAIN, BONUS, COINS, LOCKS, FEEL, TUBE, CAFFEINE, CANS, HATCH, SALES, SWEET, rounds }));
+  return sha256(JSON.stringify({ v: 1, MAIN: table, BONUS, COINS, LOCKS, FEEL, TUBE, CAFFEINE, CANS, HATCH, SALES, SWEET, rounds }));
 }

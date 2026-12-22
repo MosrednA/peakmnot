@@ -36,6 +36,9 @@ Mnot's escape plan chalked over it. With every sale it sounds less like house ru
   back for 20 seconds, both kickers are armed, there are points, and they lock again.
 - **Contactless.** The four keys on the side walls are the card reader's PIN, 1337. All four pay what is still due; with
   the way out open already, they keep it open.
+- **The turnstile** in front of The Scenic Route lets Mnot in only. Coming back down, from a shot too slow for the rail or
+  from the kicker below, it throws Mnot out onto the table, nearly always to a flipper. Without it every slow shot there
+  went out: 19 of 19 in the first five rounds on the board.
 - **The kickers** in the outer lanes throw Mnot back up once; the ! button on that side arms them again.
 - A launch comes with 14 seconds of warranty. Two shakes help, the third in 6 seconds is a tilt.
 
@@ -60,7 +63,10 @@ server on 5304 (the `change-scores` and `change` entries in `.claude/launch.json
   `Math.random`, and nothing that depends on the frame. `tools/check_change.mjs` checks it. V8 (Chrome, Node) and
   JavaScriptCore (Safari's) agree; Firefox hasn't been tried.
 - **After any change to the rules**, run `node tools/export_change.mjs`: the server only takes rounds played on the
-  rules it knows (`routedata.js` makes their fingerprint from the numbers and a trial round).
+  rules it knows (`routedata.js` makes their fingerprint from the numbers and a trial round). Rounds on the board were
+  played on the old ones: keep that table in `EARLIER` (`table.js`) under its fingerprint, and they can still be watched
+  and raced, and a page that was open during the deploy can still hand in its round. A change outside the table (in
+  `physics.js`, `round.js`, `bonus.js`) must then do nothing on the earlier tables, which `check_change.mjs` checks.
 - **Watch run** plays the buttons on the page's own round, with every sound and spark. **Race ghost** plays them on a
   silent second round: a see-through Mnot on the table, and its score in the corner, live. It's out of sight while
   either is in a bonus level.

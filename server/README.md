@@ -270,7 +270,8 @@ every game; the database keeps it negative in `time_ms`, so the order and the qu
 (`Store.shown()`).
 
 After any change to the rules: `node tools/export_change.mjs`. Recorded rounds only play on the rules they were made
-with, so the Hall's replays from before a change no longer open.
+with, so the tables from before a change are kept (`EARLIER` in `peak/change/table.js`, `earlier` in `change.json`):
+the Hall's older replays still open, and a round on them still counts, for a page that was open during the deploy.
 
 ## The replay check
 
