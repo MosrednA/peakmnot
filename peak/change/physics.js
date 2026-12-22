@@ -11,6 +11,22 @@ export const FEEL = { max: 36, up: 11, down: 9, wall: 0.42, flipper: 0.22, rub: 
   fall: 34, land: 0.38, climb: 15, coast: 0.04, pull: 8, draw: 60, shake: [4, 7], grip: 3.2, slippy: 18 };
 const LOW = 1.3;                                   // over this height Mnot flies over the bumpers and the flippers
 
+// The walls of each storey, with the box outside which a ball surely doesn't touch them: a hair wide, so it never
+// decides anything touch() wouldn't, and a round plays the same to the last bit.
+const HAIR = 1e-6, boxed = new WeakMap();
+function wallsOf(def) {
+  if (!boxed.has(def)) {
+    const walls = {};
+    for (const s of def.segments) {
+      const [ax, ay] = s.a, [bx, by] = s.b, near = s.r + BALL + HAIR;
+      (walls[s.layer] ??= []).push({ s, ax, ay, bx, by, x0: Math.min(ax, bx) - near, x1: Math.max(ax, bx) + near,
+        y0: Math.min(ay, by) - near, y1: Math.max(ay, by) + near });
+    }
+    boxed.set(def, walls);
+  }
+  return boxed.get(def);
+}
+
 export class Field {
   constructor(def, hit = () => {}) {
     Object.assign(this, { def, hit, balls: [], next: 0, volley: 0, power: 1 });
@@ -22,6 +38,7 @@ export class Field {
     this.gates = def.gates.map(g => ({ ...g, angle: 0, speed: 0 }));
     this.discs = def.discs.map(d => ({ ...d, angle: 0, w: d.speed, way: 1 }));
     this.rails = new Map(def.rails.map(r => [r.id, r]));
+    this.walls = wallsOf(def);
   }
 
   add(x, y, more = {}) {
@@ -119,7 +136,7 @@ export class Field {
     if (b.rail) return;
     const air = b.h - this.def.layers[b.layer].h;
     if (air < 0.6 && this.enter(b, dt)) return;
-    for (const s of this.def.segments) if (s.layer === b.layer) this.capsule(b, s);
+    for (const w of this.walls[b.layer]) if (b.x > w.x0 && b.x < w.x1 && b.y > w.y0 && b.y < w.y1) this.capsule(b, w);
     for (const t of this.targets) if (!t.down && t.layer === b.layer && air < LOW) this.target(b, t);
     if (b.thrown && b.vy > 0 && b.y < 6.5) return;
     b.thrown = false;
@@ -226,8 +243,8 @@ export class Field {
     this.dent(b, nx, ny, 0.8);
   }
 
-  capsule(b, s) {
-    const at = this.touch(b, ...s.a, ...s.b, s.r);
+  capsule(b, { s, ax, ay, bx, by }) {
+    const at = this.touch(b, ax, ay, bx, by, s.r);
     if (!at) return;
     const hard = this.bounce(b, at, FEEL.wall);
     if (s.carry && Math.abs(b.x) > 0.15) {         // held on to, along the belt and towards the middle
@@ -248,7 +265,7 @@ export class Field {
   }
 
   target(b, t) {
-    const at = this.touch(b, ...t.a, ...t.b, t.r);
+    const at = this.touch(b, t.a[0], t.a[1], t.b[0], t.b[1], t.r);
     if (!at) return;
     const hard = this.bounce(b, at, FEEL.target);
     if (hard < 1.5) return;
@@ -259,6 +276,8 @@ export class Field {
   }
 
   flipper(b, f) {
+    const reach = f.length + f.radius + BALL + HAIR;
+    if (Math.abs(b.x - f.x) > reach || Math.abs(b.y - f.y) > reach) return;
     const [tx, ty] = this.tip(f), at = this.touch(b, f.x, f.y, tx, ty, f.radius);
     if (!at) return;
     this.volley = 0;
