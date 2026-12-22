@@ -10,7 +10,10 @@ async (page) => {
   await page.route('**/api/change/**', route => {
     const url = route.request().url(), headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
     const json = url.endsWith('/run') ? { run: 'botbotbotbotbotb', nonce: 'one' }
-      : url.endsWith('/finish') ? { rank: 1, total: 1, best: null, nonce: 'two' } : { entries: [], total: 0 };
+      : url.endsWith('/finish') ? { rank: 1, total: 1, best: null, nonce: 'two' }
+        : url.endsWith('/claim') ? { player: 'bot', name: 'Bot', rank: 1, improved: true, best: { time: 9, falls: 0, dents: 0 }, pending: true, nonce: 'three',
+          board: { entries: [{ rank: 1, name: 'Bot', time: 9, falls: 0, dents: 0, me: true, replayId: null, pending: true }], me: null, total: 1 } }
+          : { entries: [], total: 0 };
     return route.fulfill({ status: 200, json, headers });
   });
   await page.goto('http://127.0.0.1:5280/change.html?manual&scores', { waitUntil: 'domcontentloaded' });
@@ -52,6 +55,17 @@ async (page) => {
   const next = await now();
   check('with the card closed, Space starts a new round', closed.state === 'over' && !closed.card && closed.again === ''
     && next.state === 'lane', { closed, next });
+
+  await over();
+  await card();
+  await page.fill('#sc-name', 'Bot');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.sc-status').textContent.startsWith("You're in"), null, { polling: 50, timeout: 8000 });
+  const named = await page.evaluate(() => ({ status: document.querySelector('.sc-status').textContent, row: document.querySelector('.sc-list li').textContent }));
+  await page.click('.sc-again');
+  const on = await now();
+  check('with a name on it the next round can start at once, while the server still counts', named.status === "You're in as Bot: #1! The machine counts it while you play on."
+    && named.row.includes('Being counted') && on.state === 'lane' && !on.card, { named, on });
 
   await over();
   await page.keyboard.press('KeyR');

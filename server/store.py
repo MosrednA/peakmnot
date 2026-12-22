@@ -123,7 +123,76 @@ class Store:
                       (run["id"], replay_gz, verdict, details, now))
             return self.reply(c, run["id"], raw, 200, response)
 
+    # ------------------------------------------------------------------ runs that wait for their check (checkqueue.py)
+
+    def queue(self, run, raw, claim, replay_gz, response):
+        """Keep a finished run until it's checked, as finish() keeps a checked one."""
+        now = self.clock()
+        with self.db.tx() as c:
+            c.execute("UPDATE runs SET state = 'checking', time_ms = ?, falls = ?, dents = ?, finished = ? WHERE id = ?",
+                      (self.shown(claim["time"]), claim["falls"], claim["dents"], now, run["id"]))
+            c.execute("INSERT OR REPLACE INTO replays (run_id, data, verdict, details, created) "
+                      "VALUES (?, ?, 'checking', ?, ?)", (run["id"], replay_gz, json.dumps({"claim": claim}), now))
+            return self.reply(c, run["id"], raw, 200, response)
+
+    def queued(self):
+        """The ids of the runs that still wait, first come first."""
+        return [row["id"] for row in self.db.all("SELECT id FROM runs WHERE game = ? AND state = 'checking' "
+                                                 "ORDER BY finished", (self.game,))]
+
+    def claim_queued(self, run, raw, player_id, name):
+        """A name on a run that still waits: settle() puts it on the board. None when its check came through just
+        now, so it's claim()'s or shame()'s after all."""
+        with self.db.tx() as c:
+            if not c.execute("SELECT 1 FROM runs WHERE id = ? AND state = 'checking'", (run["id"],)).fetchone():
+                return None
+            player_id, new_secret = self.sign_in(c, player_id, name)
+            c.execute("UPDATE runs SET player_id = ? WHERE id = ?", (player_id, run["id"]))
+            best = self.best(player_id)
+            improved = best is None or (run["time_ms"], run["falls"]) < (self.shown(best["time"]), best["falls"])
+            if improved:
+                best = {"time": self.shown(run["time_ms"]), "falls": run["falls"], "dents": run["dents"]}
+            rank = self.rank_of(self.shown(best["time"]), best["falls"], run["finished"], exclude=player_id)
+            response = {"player": player_id, "name": name, "rank": rank, "improved": improved, "best": best,
+                        "pending": True}
+            if new_secret:
+                response["secret"] = new_secret
+            status, response = self.reply(c, run["id"], raw, 200, response)
+        response["board"] = self.board(10, player_id)
+        return status, response
+
+    def settle(self, run_id, verdict, details):
+        """A queued run's verdict. With a name on it already, it goes on the board, or in the Hall of Shame, now;
+        without one it waits for its name like any other."""
+        now = self.clock()
+        with self.db.tx() as c:
+            run = c.execute("SELECT * FROM runs WHERE id = ? AND state = 'checking'", (run_id,)).fetchone()
+            if run is None:                         # burned in the meantime
+                return
+            c.execute("UPDATE replays SET verdict = ?, details = ? WHERE run_id = ?", (verdict, details, run_id))
+            state = "claimed" if run["player_id"] else "verified" if verdict == "ok" else "shadow"
+            c.execute("UPDATE runs SET state = ?, verdict = ?, claimed = ? WHERE id = ?",
+                      (state, verdict, now if run["player_id"] else None, run_id))
+            if not run["player_id"]:
+                return
+            if verdict == "ok":
+                self.place(c, run, run["player_id"], run["finished"])
+            else:
+                name = c.execute("SELECT name FROM players WHERE id = ?", (run["player_id"],)).fetchone()["name"]
+                self.add_shame(c, run, run["player_id"], name, verdict, now)
+
     # ------------------------------------------------------------------ players
+
+    def sign_in(self, c, player_id, name):
+        """The player a name goes with, a new one for None: their id, and the new one's secret."""
+        now = self.clock()
+        if player_id is not None:
+            c.execute("UPDATE players SET name = ?, updated = ? WHERE id = ?", (name, now, player_id))
+            return player_id, None
+        player_id, secret = secrets.token_hex(8), token(24)
+        c.execute("INSERT INTO players (id, secret_hash, name, created, updated) VALUES (?, ?, ?, ?, ?)",
+                  (player_id, self.mac("player", secret), name, now, now))
+        return player_id, secret
 
     def player(self, player_id):
         if not isinstance(player_id, str) or len(player_id) > 40:
@@ -194,6 +263,9 @@ class Store:
         return entry
 
     def board(self, limit=10, me=None):
+        waiting = self.waiting(me) if me else None
+        if waiting:
+            return self.board_with(waiting, limit, me)
         rows = self.db.all(BOARD_SELECT + "ORDER BY s.time_ms, s.falls, s.achieved LIMIT ?", (self.game, limit))
         entries = [self.entry(r, me) for r in rows]
         mine = None
@@ -206,26 +278,45 @@ class Store:
                 return self.shadow_board(limit, me) or {"entries": entries, "me": None, "total": self.total()}
         return {"entries": entries, "me": mine, "total": self.total()}
 
+    def waiting(self, me):
+        """The player's best run that has a name but still waits for its check, if it would beat their best."""
+        run = self.db.one("SELECT r.*, p.name FROM runs r JOIN players p ON p.id = r.player_id WHERE r.game = ? AND "
+                          "r.player_id = ? AND r.state = 'checking' ORDER BY r.time_ms, r.falls LIMIT 1", (self.game, me))
+        best = run and self.best(me)
+        return run if run and (not best or (run["time_ms"], run["falls"]) < (self.shown(best["time"]), best["falls"])) else None
+
+    def board_with(self, run, limit, me):
+        """The board as it will be, for the player themselves only: with their run that still waits, marked pending."""
+        rank = self.rank_of(run["time_ms"], run["falls"], run["finished"], exclude=me)
+        rows = self.db.all(BOARD_SELECT + "AND s.player_id IS NOT ? ORDER BY s.time_ms, s.falls, s.achieved LIMIT ?",
+                           (self.game, me, limit))
+        mine = {"rank": rank, "name": run["name"], "time": self.shown(run["time_ms"]), "falls": run["falls"],
+                "dents": run["dents"], "me": True, "replayId": None, "pending": True}
+        others = [dict(self.entry(r, me), rank=n + (n >= rank)) for n, r in enumerate(rows, 1)]
+        total = self.total() + (0 if self.best(me) else 1)
+        if rank > limit:
+            return {"entries": others, "me": mine, "total": total}
+        return {"entries": [*others[:rank - 1], mine, *others[rank - 1:limit - 1]], "me": None, "total": total}
+
+    def place(self, c, run, player_id, achieved):
+        """A checked run onto the board, when it's the player's best. Whether it was."""
+        old = c.execute("SELECT time_ms, falls FROM scores WHERE game = ? AND player_id = ?",
+                        (self.game, player_id)).fetchone()
+        improved = old is None or (run["time_ms"], run["falls"]) < (old["time_ms"], old["falls"])
+        if improved:
+            c.execute("INSERT INTO scores (game, player_id, time_ms, falls, dents, run_id, achieved) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (game, player_id) DO UPDATE SET "
+                      "time_ms = excluded.time_ms, falls = excluded.falls, dents = excluded.dents, "
+                      "run_id = excluded.run_id, achieved = excluded.achieved",
+                      (self.game, player_id, run["time_ms"], run["falls"], run["dents"], run["id"], achieved))
+        return improved
+
     def claim(self, run, raw, player_id, secret, name):
         """Put a checked climb on the board: a new player, or a better time (and the name) for one we know."""
         now = self.clock()
-        new_secret = None
         with self.db.tx() as c:
-            if player_id is None:
-                player_id, new_secret = secrets.token_hex(8), token(24)
-                c.execute("INSERT INTO players (id, secret_hash, name, created, updated) VALUES (?, ?, ?, ?, ?)",
-                          (player_id, self.mac("player", new_secret), name, now, now))
-            else:
-                c.execute("UPDATE players SET name = ?, updated = ? WHERE id = ?", (name, now, player_id))
-            old = c.execute("SELECT time_ms, falls FROM scores WHERE game = ? AND player_id = ?",
-                            (self.game, player_id)).fetchone()
-            improved = old is None or (run["time_ms"], run["falls"]) < (old["time_ms"], old["falls"])
-            if improved:
-                c.execute("INSERT INTO scores (game, player_id, time_ms, falls, dents, run_id, achieved) "
-                          "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (game, player_id) DO UPDATE SET "
-                          "time_ms = excluded.time_ms, falls = excluded.falls, dents = excluded.dents, "
-                          "run_id = excluded.run_id, achieved = excluded.achieved",
-                          (self.game, player_id, run["time_ms"], run["falls"], run["dents"], run["id"], now))
+            player_id, new_secret = self.sign_in(c, player_id, name)
+            improved = self.place(c, run, player_id, now)
             c.execute("UPDATE runs SET state = 'claimed', player_id = ?, claimed = ? WHERE id = ?",
                       (player_id, now, run["id"]))
             mine = c.execute("SELECT time_ms, falls, dents, achieved FROM scores WHERE game = ? AND player_id = ?",
@@ -249,15 +340,18 @@ class Store:
         number one (and their own board keeps saying so)."""
         now, fake = self.clock(), secrets.token_hex(8)
         with self.db.tx() as c:
-            c.execute("INSERT INTO shame (run_id, ip_hash, player_id, name, claimed_ms, reason, created, game) "
-                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                      (run["id"], run["ip_hash"], fake, name, run["time_ms"], reason, now, self.game))
+            self.add_shame(c, run, fake, name, reason, now)
             c.execute("UPDATE runs SET state = 'claimed', claimed = ? WHERE id = ?", (now, run["id"]))
             response = {"player": fake, "secret": token(24), "name": name, "rank": 1, "improved": True,
                         "best": {"time": self.shown(run["time_ms"]), "falls": run["falls"], "dents": run["dents"]}, **extra}
             status, response = self.reply(c, run["id"], raw, 200, response)
         response["board"] = self.shadow_board(10, fake)
         return status, response
+
+    def add_shame(self, c, run, player_id, name, reason, now):
+        c.execute("INSERT INTO shame (run_id, ip_hash, player_id, name, claimed_ms, reason, created, game) "
+                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                  (run["id"], run["ip_hash"], player_id, name, run["time_ms"], reason, now, self.game))
 
     def shadow_board(self, limit, fake):
         row = self.db.one("SELECT name, claimed_ms FROM shame WHERE game = ? AND player_id = ?", (self.game, fake))

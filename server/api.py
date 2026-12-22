@@ -21,6 +21,7 @@ import checks
 import eggs
 import names
 import perf as perf_runs
+from checkqueue import CheckQueue
 from store import Store, body_hash
 
 MAX_BODY = 512 * 1024           # bytes on the wire
@@ -99,6 +100,7 @@ class Api:
         self.locks = collections.defaultdict(threading.Lock)
         self.locks_guard = threading.Lock()
         self.purged = 0.0
+        self.checks = CheckQueue(self.check_queued)
 
     # ------------------------------------------------------------------ the way in
 
@@ -142,6 +144,7 @@ class Api:
         if self.clock() - self.purged > 3600:
             self.purged = self.clock()
             self.store.purge()
+            self.resume()
         who = self.store.ip_hash(ip)
         if eggs.probe(path):
             self.limit("egg", who)
@@ -335,6 +338,8 @@ class Api:
         if len(splits) != len(b.route.checkpoints) - 1:
             raise loud("skipped_split", burn=True)
         self.check_segment(b, run, splits, len(b.route.checkpoints), b.game.clock_ms(claim))
+        if b.game.shape:
+            return self.queue(b, run, body, claim, data.get("replay"), player)
         try:
             rejection = b.game.verify(b.route, data.get("replay"), claim, [(cp, t) for cp, t, _ in splits])
         except checks.Malformed:
@@ -350,6 +355,42 @@ class Api:
         status, response = b.store.finish(run, body, claim, rejection.reason, details, replay, response)
         return status, response, says, {}
 
+    # ------------------------------------------------------------------ a check that takes a while (checkqueue.py)
+
+    def queue(self, b, run, body, claim, replay, player):
+        """Taken at its word for now: the rank it would get, at once, and the check in its own time."""
+        try:
+            b.game.shape(replay)
+        except checks.Malformed:
+            raise loud("malformed", burn=True)
+        response = dict(b.store.verdict(player, claim["time"], claim["falls"]), provisional=True)
+        zipped = gzip.compress(json.dumps(replay, separators=(",", ":")).encode())
+        status, response = b.store.queue(run, body, claim, zipped, response)
+        self.checks.add((b.game.name, run["id"]))
+        return status, response, None, {}
+
+    def resume(self):
+        """What waits for its check goes in the queue: after a restart, or when a check broke. Once too often is fine."""
+        for name, b in self.boards.items():
+            for run_id in b.store.queued():
+                self.checks.add((name, run_id))
+
+    def check_queued(self, key):
+        """On the queue's own thread: a waiting run's check, and what comes of it."""
+        name, run_id = key
+        b = self.boards[name]
+        run = b.store.run(run_id)
+        if run is None or run["state"] != "checking":
+            return
+        replay, _, details = b.store.replay(run_id)
+        rejection = b.game.verify(b.route, replay, json.loads(details)["claim"],
+                                  [(cp, t) for cp, t, _ in json.loads(run["splits"])])
+        if rejection is None:
+            b.store.settle(run_id, "ok", None)
+        else:
+            b.store.settle(run_id, rejection.reason, json.dumps({"reason": rejection.reason, "detail": rejection.detail,
+                                                                 "at": rejection.at}))
+
     def shadow_says(self, b, rejection):
         numbers = {}
         if "metres_per_second" in rejection.numbers:
@@ -357,8 +398,10 @@ class Api:
         return eggs.shadow(rejection.reason, b.game.words, **numbers)
 
     def claim(self, b, run, headers, body):
-        if run["state"] not in ("verified", "shadow"):
+        if run["state"] not in ("checking", "verified", "shadow"):
             raise loud("duplicate", burn=True)
+        if run["state"] == "checking" and run["player_id"]:
+            raise loud("duplicate")                  # it has its name already
         data = self.decode(headers, body)
         player_id, secret = data.get("player"), data.get("secret")
         try:
@@ -381,6 +424,12 @@ class Api:
             self.limit("claim", known["id"])
             if not b.store.check_secret(known, secret):
                 raise loud("forged_secret")          # not burned: the game drops its stale player and asks again
-        status, response = b.store.claim(run, body, known["id"] if known else None, secret, name)
+        if run["state"] == "checking":
+            answer = b.store.claim_queued(run, body, known["id"] if known else None, name)
+            if answer is None:                       # its check came through just now
+                return self.claim(b, b.store.run(run["id"]), headers, body)
+            status, response = answer
+        else:
+            status, response = b.store.claim(run, body, known["id"] if known else None, secret, name)
         response.update(extra)
         return status, response, None, {}

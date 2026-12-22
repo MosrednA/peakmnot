@@ -13,6 +13,7 @@ export const points = n => n.toLocaleString('en');
 export const WORDS = {
   title: 'Sold out', fall: 'sale', dent: 'jackpot', again: 'Play again', value: points, higher: true,
   checking: 'Counting your change…', carrying: 'Printing your receipt…', fetching: 'Fetching the best-selling cans…',
+  pending: 'The machine counts it while you play on.',
   made: n => `${n} ${n === 1 ? 'can' : 'cans'} in the machine`, nobody: 'Nobody has sold out yet. Be the first can!',
   offline: 'The board is out of order just now. Your score still counts, in cash.',
   replays: true,                                   // the Hall of Fame's Race ghost and Watch run (hall.js)

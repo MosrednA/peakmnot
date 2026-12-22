@@ -157,7 +157,9 @@ export class Leaderboard {
     const j = answer.json;
     this.form.hidden = true;
     this.input.blur();
-    this.status(j.improved ? `On the board as ${j.name}: #${j.rank}!` : `Still on the board as ${j.name}: #${j.rank}, with ${this.words.value(j.best.time)}`, 'good');
+    // a round that's still being counted (Exact Change) goes up by itself, whether the page stays open or not
+    if (j.pending && j.improved) this.status(`You're in as ${j.name}: #${j.rank}! ${this.words.pending}`, 'good');
+    else this.status(j.improved ? `On the board as ${j.name}: #${j.rank}!` : `Still on the board as ${j.name}: #${j.rank}, with ${this.words.value(j.best.time)}`, 'good');
     if (j.nameNote) this.noteEl.textContent = j.nameNote;
     this.list(j.board);
   }
@@ -204,7 +206,8 @@ export class Leaderboard {
       const replayId = typeof entry.replayId === 'string' ? entry.replayId.trim() : '';
       if (!w.replays) return li;          // no replays here (yet): just the list
       if (entry.house || !replayId) {
-        li.append(el('span', 'sc-replay-note', entry.house ? 'House record · no replay' : 'Replay unavailable'));
+        li.append(el('span', 'sc-replay-note', entry.house ? 'House record · no replay'
+          : entry.pending ? 'Being counted…' : 'Replay unavailable'));
       } else {
         const actions = el('div', 'sc-replay-actions');
         for (const [mode, label] of [['ghost', 'Race ghost'], ['replay', 'Watch run']]) {

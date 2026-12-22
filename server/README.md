@@ -27,6 +27,7 @@ goals and the exclusions for development and manual tests.
 | `store.py`, `db.py` | The data: runs, players, the board, the Hall of Shame; the schema and its migrations |
 | `names.py`, `eggs.py` | The name filter, and what the server says to people poking at it |
 | `perf.py` | The perf runs that `peak.html?perf` sends, kept as JSON lines ([docs/performance.md](../docs/performance.md)) |
+| `checkqueue.py` | The queue for checks that take a while, so the player needn't wait (Exact Change, below) |
 | `change.py`, `change_check.mjs`, `change.json` | Exact Change's checker, the script that plays a round again with the game's own rules, and those rules' fingerprint |
 | `export_route.py` | Refreshes `route.json` (or `downhill.json`, `emoji.json`, `flip.json`) from the game (below) |
 | `test_peak_scores.py`, `test_peak_parts.py`, `test_downhill.py`, `test_downhill_give.py`, `test_emoji.py`, `test_flip.py`, `test_change.py`, `fixtures/` | The tests, and real recorded climbs, rides and runs they replay |
@@ -262,8 +263,19 @@ After changing a table, a rule, the meter or the chain physics, export the round
 A round's recording is nothing but its buttons, each with its tick, and the rules count the same to the last bit in
 every browser and in Node ([how](../peak/change/README.md#high-scores)). So `change.py` checks nothing by estimate: it
 gives the recording to `change_check.mjs`, which plays the whole round again with the game's own rules, and the points,
-the clock, the sales and the jackpots must be exactly those. That takes about a second for a four-minute round, two at a
-time at most, 60 seconds at the longest. A checker that can't run (no Node) is a 500, never a cheat.
+the clock, the sales and the jackpots must be exactly those. On the live server that takes about 0.3 seconds for each
+minute of play: 11 for a round of 38 minutes, 60 at the longest.
+
+Nobody waits for that. A game with a `shape` in `games.py` has its runs checked in a queue (`checkqueue.py`):
+
+- the finish only looks at the replay's shape, keeps the run (state `checking`) and answers at once with the rank it
+  would get, taken at its word;
+- a name can go on it right away. The answer says `pending`, and the player may play on or close the page. Their own
+  board (`?me=`) shows the run with `pending: true`; nobody else sees it, and it can't be watched yet;
+- the queue checks the runs one at a time, first come first, since the container has one core. When a run is through and
+  has a name, it goes on the board by itself, or in the Hall of Shame; without a name it waits for one, as in every game;
+- a restart, or a checker that can't run (no Node), loses nothing and is never a cheat: what's still `checking` goes back
+  in the queue at the first request after a start, and every hour.
 
 It's a points game (`points=True` in `games.py`): more is better. The number goes by the name of `time` in the API as in
 every game; the database keeps it negative in `time_ms`, so the order and the queries are the same for every board

@@ -199,14 +199,16 @@ class Game:
     clock too. perf: the game's ?perf runs (perf.py) go to /api/<game>/perf. replay: what GET .../replay/ID
     gives of a run's replay, for its ghost and its watching (peak/replays/). page, level: the game and which of its
     levels this board is ('' for the first); name is board_name(page, level). points: the board's number is points, so
-    more is better (Exact Change); it's called time everywhere all the same."""
+    more is better (Exact Change); it's called time everywhere all the same. shape(replay): for a game whose verify
+    takes a while; it only raises checks.Malformed, at once, and verify then runs in the queue (checkqueue.py)."""
 
     def __init__(self, name, route, verify, speed, house=(), words=None, claim=("time", "falls", "dents"),
                  perf=False, replay=("v", "route", "phase", "samples", "events"), page=None, level="",
-                 points=False):
+                 points=False, shape=None):
         self.name, self.route, self.verify, self.speed = name, route, verify, speed
         self.house, self.words, self.claim, self.perf = tuple(house), words or {}, tuple(claim), perf
         self.replay, self.page, self.level, self.points = tuple(replay), page or name, level, points
+        self.shape = shape
 
     def clock_ms(self, claim):
         """The game's clock at the finish, for the wall-clock checks: the board's time unless time came off it."""
@@ -215,7 +217,8 @@ class Game:
     def at_level(self, level, route, speed):
         """This game's board for another of its levels: the same checks, words and house records, its own route."""
         return Game(board_name(self.page, level), route, self.verify, speed, house=self.house, words=self.words,
-                    claim=self.claim, replay=self.replay, page=self.page, level=level, points=self.points)
+                    claim=self.claim, replay=self.replay, page=self.page, level=level, points=self.points,
+                    shape=self.shape)
 
 
 def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None, flip_route=None,
@@ -247,7 +250,8 @@ def load(peak_route=None, downhill_route=None, levels=None, emoji_route=None, fl
              replay=("v", "route", "phase", "samples", "events", "launches")),
         # only its buttons: the rules play the rest again, here and in the page
         Game("change", machine, change.verify, machine.top_speed, house=CHANGE_HOUSE, words=CHANGE_WORDS,
-             claim=("time", "clock", "falls", "dents"), points=True, perf=True, replay=("v", "route", "ticks", "inputs")),
+             claim=("time", "clock", "falls", "dents"), points=True, perf=True, replay=("v", "route", "ticks", "inputs"),
+             shape=change.check_shape),
     ]
     routes = {"peak": (route.Route, "run_speed"), "downhill": (downhill.Route, "top_speed"),
               "emoji": (emoji.Route, "top_speed"), "flip": (flip.Route, "top_speed"),

@@ -68,7 +68,9 @@ better. To play with it locally: `DATA_DIR=data/change python -X utf8 server/pea
 server on 5304 (the `change-scores` and `change` entries in `.claude/launch.json`).
 
 - **A round is its buttons.** `record.js` keeps each press with its tick (1/600 s), 4 to 6 kB for a round. The server
-  plays them again with these same files and counts the points itself, so a score can't be made up.
+  plays them again with these same files and counts the points itself, so a score can't be made up. It does that in the
+  background: the card asks for a name at once, and the score goes up by itself once it's counted
+  ([how](../../server/README.md#exact-change)).
 - **So the rules must count the same everywhere, to the last bit.** Browsers differ in `Math.sin`, `hypot`, `exp` and
   `**`: in `table.js`, `physics.js`, `bonus.js` and `round.js` use `maths.js`, `+ - * /` and `Math.sqrt` only, no
   `Math.random`, and nothing that depends on the frame. `tools/check_change.mjs` checks it. V8 (Chrome, Node) and

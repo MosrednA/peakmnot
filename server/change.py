@@ -4,12 +4,11 @@ did: change_check.mjs runs the game's own rules on it, in Node, and says how it 
 and the jackpots the player claims must be those. There's nothing to estimate and no tolerance.
 
 verify(route, replay, claim, splits) returns None for a good round, or a checks.Rejection. A checker that can't run
-(no Node, out of time) raises Broken: a fault of ours, so an error for the player's page and never a cheat.
+(no Node, out of time) raises Broken: a fault of ours, so the round is kept for another try and never a cheat.
 """
 import json
 import os
 import subprocess
-import threading
 from pathlib import Path
 
 from checks import Malformed, Rejection, whole
@@ -21,13 +20,12 @@ NODE = os.environ.get("NODE_BIN", "node")
 TICKS = 600                         # a second (record.js)
 LONGEST = 3600 * TICKS              # record.js LONGEST: the round, and as long again on the spiral before it
 MOST = 60001                        # buttons (record.js MOST)
-PATIENCE = 60                       # seconds; an hour of play takes a desktop eight
-AT_ONCE = threading.Semaphore(2)    # rounds played again at the same time
+PATIENCE = 60                       # seconds; 38 minutes of play take the live server eleven. One at a time (checkqueue.py)
 CLAIM = ("time", "clock", "falls", "dents")
 
 
 class Broken(RuntimeError):
-    """The checker didn't run: a 500, and the run stays as it was."""
+    """The checker didn't run: the round stays in the queue (checkqueue.py)."""
 
 
 class Route:
@@ -69,15 +67,14 @@ def check_shape(replay):
 def play(replay):
     """How the round ends, by the game's own rules."""
     text = json.dumps({key: replay[key] for key in ("v", "route", "ticks", "inputs")})
-    with AT_ONCE:
-        try:
-            done = subprocess.run([NODE, "--max-old-space-size=96", str(CHECKER)], input=text, capture_output=True,
-                                  encoding="utf-8", timeout=PATIENCE, check=True)
-            return json.loads(done.stdout)
-        except subprocess.CalledProcessError as error:
-            raise Broken(f"the checker stopped: {error.stderr[-500:]}") from error
-        except (OSError, subprocess.TimeoutExpired, ValueError) as error:
-            raise Broken(f"the checker didn't run: {error}") from error
+    try:
+        done = subprocess.run([NODE, "--max-old-space-size=96", str(CHECKER)], input=text, capture_output=True,
+                              encoding="utf-8", timeout=PATIENCE, check=True)
+        return json.loads(done.stdout)
+    except subprocess.CalledProcessError as error:
+        raise Broken(f"the checker stopped: {error.stderr[-500:]}") from error
+    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        raise Broken(f"the checker didn't run: {error}") from error
 
 
 def verify(route, replay, claim, splits):
