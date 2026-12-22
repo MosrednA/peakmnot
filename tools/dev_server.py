@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class DevServer(ThreadingHTTPServer):
+    request_queue_size = 128          # a page asks for its modules all at once; past the default of 5 Windows refuses them
     allow_reuse_address = False  # Windows otherwise allows two listeners on the same preview port.
 
 
