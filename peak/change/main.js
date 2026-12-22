@@ -358,7 +358,9 @@ function letGo() {
   fingers.clear();
   round.release();
 }
-const ended = () => round.state === 'over' && overFor > 0.7;
+// Whether Enter, Space, a tap or A starts a new round: not while the name card is on its way or up. The last shake of a
+// round comes right after it too, and would throw its score away. R and Y are meant, so they always do.
+const ended = () => round.state === 'over' && overFor > 0.7 && !scores.waiting && !scores.asking;
 addEventListener('keydown', e => {
   if (title.visible || watching || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea')) return;
   if (scores.asking && !['KeyR', 'KeyM'].includes(e.code)) return;             // Enter and Space are the card's
@@ -378,7 +380,7 @@ addEventListener('blur', letGo);
 const fingers = new Map();
 renderer.domElement.addEventListener('pointerdown', e => {
   if (title.visible || watching) return;
-  if (ended()) { if (!scores.asking) again(); return; }
+  if (round.state === 'over') { if (ended()) again(); return; }
   if (round.state === 'lane') { fingers.set(e.pointerId, 'press'); round.press(); return; }
   const side = e.clientX < innerWidth / 2 ? 0 : 1;
   fingers.set(e.pointerId, side);
@@ -595,6 +597,7 @@ function step(real) {
   mood.update(camera);
   toast.update(real);
   hud(real);
+  $('again-line').style.visibility = ended() ? '' : 'hidden';
 }
 
 if (params.has('bonus')) { const n = Number(params.get('bonus')); round.sold = n + 1; round.openBonus(n); }

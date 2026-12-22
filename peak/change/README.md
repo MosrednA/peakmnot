@@ -43,7 +43,9 @@ Mnot's escape plan chalked over it. With every sale it sounds less like house ru
   to dance on the giant euro. The whole machine dances along on the beat, behind the finish card.
 
 Controls: A/D, the arrows or both Shifts for the flippers; Space (or S, down) held to launch, pressed to shake; R again;
-M sound. Touch: hold to launch, then each half of the screen is a flipper. Controller: LB/RB or the triggers, A.
+M sound. Touch: hold to launch, then each half of the screen is a flipper. Controller: LB/RB or the triggers, A. After a
+round Enter, Space, a tap or A starts the next one too, but only once the name card has come and gone
+(`tools/check_change_card.js`): the last shake often comes just too late, and would throw the score away.
 
 ## High scores
 

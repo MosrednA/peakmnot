@@ -26,7 +26,7 @@ export function createScores({ round, route, manual = false, again, level = '', 
   const recorder = new Recorder(round);
   const asked = !manual || new URLSearchParams(location.search).has('scores');
   if (watching || !asked || !globalThis.crypto?.subtle) {
-    return { recorder, board: null, status: 'off', asking: false, update() { recorder.update(); }, reset() { recorder.reset(); }, off() {} };
+    return { recorder, board: null, status: 'off', waiting: false, asking: false, update() { recorder.update(); }, reset() { recorder.reset(); }, off() {} };
   }
   const base = apiBase(location, 'change', level), enqueue = createQueue(), fingerprint = route();
   let session = null, timer = 0, was = 'idle';
@@ -37,6 +37,7 @@ export function createScores({ round, route, manual = false, again, level = '', 
   function finish() {
     const run = session, result = recorder.result(), replay = recorder.data('');
     timer = setTimeout(() => {
+      timer = 0;
       if (run !== session) return;
       board.showResult(result, playerName());
       if (run.status === 'off') board.offline();
@@ -51,6 +52,8 @@ export function createScores({ round, route, manual = false, again, level = '', 
     recorder,
     board,
     get status() { return session?.status ?? 'idle'; },
+    // whether the card is still on its way: a new round now would leave this one without a name
+    get waiting() { return timer > 0; },
     // whether the card is up, with its name field: a tap next to it is no new round
     get asking() { return board.view === 'result' && board.panel.classList.contains('open'); },
     // once a frame, after the round's step
@@ -66,6 +69,7 @@ export function createScores({ round, route, manual = false, again, level = '', 
     // a new round: the run on the server, if any, is left to expire
     reset() {
       clearTimeout(timer);
+      timer = 0;
       recorder.reset();
       was = 'idle';
       session = null;
