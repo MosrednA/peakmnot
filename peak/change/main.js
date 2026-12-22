@@ -374,7 +374,8 @@ addEventListener('keydown', e => {
   if (title.visible || watching || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea')) return;
   if (scores.asking && !['KeyR', 'KeyM'].includes(e.code)) return;             // Enter and Space are the card's
   if (e.code in SIDES || PRESS.has(e.code)) e.preventDefault();
-  if (e.repeat) return;
+  // to Windows both Shifts are one key, so the second one comes in as a repeat of the first
+  if (e.repeat && !(e.code in SIDES && !holding[SIDES[e.code]].has(e.code))) return;
   if (e.code === 'KeyM') $('sound').click();
   else if (e.code === 'KeyP') pause(!paused);
   else if (e.code === 'KeyR' || (ended() && ['Enter', 'Space'].includes(e.code))) again();

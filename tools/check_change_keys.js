@@ -1,6 +1,6 @@
 // Run with Playwright's browser_run_code_unsafe(filename), while the dev server is running (5280, no score server).
-// Exact Change's flippers come down again when the browser never says that a key or a button was let go of:
-// - Windows, both Shifts down: the first one let go of is never reported, only the last;
+// Exact Change's flippers both go up, whichever keys are used, and come down again when the browser never says that a key or a button was let go of:
+// - Windows, both Shifts down: the second press comes in as a repeat, and the first one let go of is never reported;
 // - macOS: a key let go of while Cmd is down is never reported;
 // - macOS: a right click's menu opens on the press and swallows the release.
 async (page) => {
@@ -20,8 +20,8 @@ async (page) => {
   await page.evaluate(() => { const at = window.dispatchEvent.bind(window); window.dispatchEvent = e => (e instanceof KeyboardEvent ? document.body.dispatchEvent(e) : at(e)); });
   for (const [first, last] of [['ShiftLeft', 'ShiftRight'], ['ShiftRight', 'ShiftLeft']]) {
     await key('keydown', 'ShiftLeft', { shiftKey: true });
-    const both = await key('keydown', 'ShiftRight', { shiftKey: true }), after = await key('keyup', last);
-    check(`Windows: both Shifts, ${first} let go of first`, both.every(Boolean) && !after.some(Boolean), { both, after });
+    const both = await key('keydown', 'ShiftRight', { shiftKey: true, repeat: true }), after = await key('keyup', last);
+    check(`Windows: both Shifts up together, ${first} let go of first`, both.every(Boolean) && !after.some(Boolean), { both, after });
     await key('keyup', first);
   }
   await key('keydown', 'ShiftLeft', { shiftKey: true });
@@ -47,6 +47,15 @@ async (page) => {
     await page.keyboard.up(code);
     const up = await page.evaluate(() => [...change.round.held]);
     check(`${code} holds its own flipper, and lets it go`, down[side] && !down[1 - side] && !up.some(Boolean), { down, up });
+  }
+  for (const [left, right] of [['ArrowLeft', 'ArrowRight'], ['KeyA', 'KeyD'], ['ShiftLeft', 'ShiftRight']]) for (const [first, second] of [[left, right], [right, left]]) {
+    await page.keyboard.down(first);
+    await page.keyboard.down(second);
+    const both = await page.evaluate(() => [...change.round.held]);
+    await page.keyboard.up(first);
+    await page.keyboard.up(second);
+    const none = await page.evaluate(() => [...change.round.held]);
+    check(`${first} and ${second} together`, both.every(Boolean) && !none.some(Boolean), { both, none });
   }
   check('no errors on the page', errors.length === 0, errors);
   const failed = checks.filter(c => !c.pass);
