@@ -15,6 +15,8 @@ RUN cd arena && npm ci --omit=dev --no-audit --no-fund
 COPY peak/arena/sim.js peak/arena/protocol.js ./peak/arena/
 COPY arena/server.mjs arena/room.mjs arena/brain.mjs arena/words.mjs ./arena/
 
+# npm is build tooling: nothing at runtime uses it, and its bundled packages lag security fixes.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER node
 EXPOSE 5298
 
